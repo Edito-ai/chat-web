@@ -1,4 +1,5 @@
 import { apiClient } from '@/lib/apiClient'
+import { uploadParts, type DoneParts } from '@/lib/uploadParts'
 import type { VideoProbe } from './probe'
 import type { ProjectShape } from './projectShape'
 
@@ -49,6 +50,8 @@ interface UploadSession {
   uploadId: string
   chunkSize: number
   totalChunks: number
+  /** Parts that already arrived: a retry sends only the others. */
+  done: DoneParts
 }
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
@@ -112,16 +115,6 @@ async function uploadSingle(projectId: string, file: File, probe: VideoProbe, op
   return body.id as string
 }
 
-async function putPart(url: string, partNumber: number, body: Blob, signal?: AbortSignal) {
-  const res = await fetch(url, { method: 'PUT', body, signal })
-  if (!res.ok) throw new Error(`Chunk ${partNumber} failed: ${res.status} ${res.statusText}`)
-  const etag = res.headers.get('ETag') ?? res.headers.get('etag')
-  if (!etag) {
-    throw new Error('R2 did not expose an ETag for this chunk. The bucket CORS policy needs ExposeHeaders: ["ETag"] for this origin.')
-  }
-  return { partNumber, etag: etag.replaceAll('"', '') }
-}
-
 async function uploadChunked(
   projectId: string,
   file: File,
@@ -145,30 +138,25 @@ async function uploadChunked(
         },
         { signal },
       )
-      .then((init: UploadSession) => ({ uploadId: init.uploadId, chunkSize: init.chunkSize, totalChunks: init.totalChunks })))
+      .then((init: Omit<UploadSession, 'done'>) => ({
+        uploadId: init.uploadId,
+        chunkSize: init.chunkSize,
+        totalChunks: init.totalChunks,
+        done: new Map(),
+      })))
   onSession(session)
-  const { uploadId, totalChunks, chunkSize } = session
+  const { uploadId, totalChunks, chunkSize, done } = session
 
-  // The parts at R2 are the state: ask which exist rather than trusting anything remembered here.
-  const status = resume ? await apiClient.get(`${STORE}/uploads/${uploadId}`, { signal }) : null
-  const already = new Set<number>(status?.received ?? [])
-  const parts: { partNumber: number; etag: string }[] = []
-  let uploaded = already.size * chunkSize
-
-  for (let index = 0; index < totalChunks; index++) {
-    if (already.has(index)) continue
-    const issued = await apiClient.get(`${STORE}/uploads/${uploadId}/parts/${index}/url`, { signal })
-    parts.push(await putPart(issued.url, issued.partNumber, file.slice(index * chunkSize, (index + 1) * chunkSize), signal))
-    uploaded += Math.min(chunkSize, file.size - index * chunkSize)
-    onProgress?.(Math.min(1, uploaded / file.size))
-  }
-  // Completion needs every part's ETag; the status route only lists which exist, so a resumed upload re-PUTs
-  // the ones already received (same part number just overwrites) to read the ETag back.
-  for (const index of already) {
-    const issued = await apiClient.get(`${STORE}/uploads/${uploadId}/parts/${index}/url`, { signal })
-    parts.push(await putPart(issued.url, issued.partNumber, file.slice(index * chunkSize, (index + 1) * chunkSize), signal))
-  }
-  parts.sort((a, b) => a.partNumber - b.partNumber)
+  const parts = await uploadParts({
+    size: file.size,
+    chunkSize,
+    totalChunks,
+    done,
+    read: (start, end) => file.slice(start, end),
+    issueUrl: (index) => apiClient.get(`${STORE}/uploads/${uploadId}/parts/${index}/url`, { signal }),
+    signal,
+    onProgress: (uploaded) => onProgress?.(Math.min(1, uploaded / file.size)),
+  })
   const created = await apiClient.post(`${STORE}/uploads/${uploadId}/complete`, { parts }, { signal })
   return created.id as string
 }
