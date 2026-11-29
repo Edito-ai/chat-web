@@ -1,5 +1,6 @@
 import { useAuth } from '@/auth/authStore'
 import { API_BASE } from './env'
+import { logApiError } from './activity'
 import { WAKE_MAX_MS, WAKE_RETRY_MS, isWakeResponse, markAwake, markWaking, waitOrAbort, wakeRetryEnabled } from './serverWake'
 
 export class ApiError extends Error {
@@ -99,6 +100,7 @@ async function parseOrThrow(res: Response, path = '', method = 'GET'): Promise<a
     if (typeof body?.reference === 'string') err.reference = body.reference
     if (body?.debug !== undefined) err.debug = body.debug
     if (typeof body?.code === 'string') err.code = body.code
+    logApiError(method, path, res.status, err.reason, err.code)
     throw err
   }
   return body
