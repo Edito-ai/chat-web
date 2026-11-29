@@ -7,6 +7,7 @@ import '@fontsource/noto-sans-devanagari/devanagari-400.css'
 import '@fontsource/noto-sans-devanagari/devanagari-500.css'
 import '@fontsource/noto-sans-devanagari/devanagari-600.css'
 import './globals.css'
+import { ActivityLog } from '@/components/ActivityLog'
 import { LocaleSync } from '@/components/LocaleSync'
 import { ServerWaking } from '@/components/ServerWaking'
 import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from '@/lib/site'
@@ -68,6 +69,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         </noscript>
         <LocaleSync />
         <ServerWaking />
+        <ActivityLog />
         {children}
       </body>
     </html>
