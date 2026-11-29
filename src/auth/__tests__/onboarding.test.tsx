@@ -21,6 +21,9 @@ describe('onboarding form logic', () => {
     expect(checkPhone('+44', '7911 123456')).toEqual({ ok: true, phone: '+447911123456' })
     expect(checkPhone('+44', '123')).toEqual({ ok: false, problem: 'short' })
     expect(checkPhone('+1', '1'.repeat(15))).toEqual({ ok: false, problem: 'long' })
+    // South Korea: the leading 0 of 010-... goes away after +82
+    expect(checkPhone('+82', '010-9876-5432')).toEqual({ ok: true, phone: '+821098765432' })
+    expect(checkPhone('+82', '10 9876 5432')).toEqual({ ok: true, phone: '+821098765432' })
   })
 
   it('reads follower counts the way people write them', () => {

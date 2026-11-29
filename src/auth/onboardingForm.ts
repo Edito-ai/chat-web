@@ -21,7 +21,7 @@ export const EMPTY_FORM: OnboardingForm = {
   name: '', cc: '+91', phone: '', contentTypes: [], contentOther: '', role: null, source: null, platforms: [], handle: '', followers: '',
 }
 
-export const COUNTRY_CODES = ['+91', '+1', '+44', '+971', '+61', '+65', '+92', '+880', '+94', '+977', '+49', '+33'] as const
+export const COUNTRY_CODES = ['+91', '+1', '+44', '+971', '+61', '+65', '+82', '+92', '+880', '+94', '+977', '+49', '+33'] as const
 
 /** What the chips say (the same words are sent, so the team reads the answers as they were shown). */
 export const CONTENT_TYPES = ['Reels / Shorts', 'Podcasts', 'Gaming / Streams', 'Educational', 'Vlogs', 'Business / Ads', 'Music'] as const
@@ -42,6 +42,8 @@ export function checkPhone(cc: string, raw: string): { ok: true; phone: string }
     if (digits.length < 10) return { ok: false, problem: 'short' }
     if (digits.length > 10 || !/^[6-9]/.test(digits)) return { ok: false, problem: 'indian' }
   } else {
+    // South Korea: people write 010-1234-5678; after the country code that first 0 is dropped
+    if (cc === '+82' && digits.startsWith('0')) digits = digits.slice(1)
     if (digits.length < 6) return { ok: false, problem: 'short' }
     if (digits.length > 14) return { ok: false, problem: 'long' }
   }
