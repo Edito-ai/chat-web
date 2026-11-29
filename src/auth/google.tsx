@@ -71,8 +71,11 @@ function GoogleLogo() {
  * token). Without one, or when Google's script cannot load, the same-looking button is still there and says why it does not work,
  * instead of leaving a gap: the email code below it is always the way in.
  */
-export function GoogleButton({ onCredential, width = 300, disabled = false }: { onCredential: (idToken: string) => void; width?: number; disabled?: boolean }) {
+export function GoogleButton({ onCredential, disabled = false }: { onCredential: (idToken: string) => void; disabled?: boolean }) {
   const { t } = useT()
+  const root = useRef<HTMLDivElement | null>(null)
+  // Google's button takes a width in pixels (200-400), not "100%": it is measured so it lines up with the fields below it.
+  const [width, setWidth] = useState(0)
   const box = useRef<HTMLDivElement | null>(null)
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading')
   const [said, setSaid] = useState<string | null>(null)
@@ -81,7 +84,18 @@ export function GoogleButton({ onCredential, width = 300, disabled = false }: { 
   cb.current = onCredential
 
   useEffect(() => {
-    if (!GOOGLE_CLIENT_ID) return
+    const el = root.current
+    if (!el) return
+    const measure = () => setWidth(Math.min(400, Math.max(200, Math.floor(el.clientWidth))))
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const watch = new ResizeObserver(measure)
+    watch.observe(el)
+    return () => watch.disconnect()
+  }, [])
+
+  useEffect(() => {
+    if (!GOOGLE_CLIENT_ID || !width) return
     let alive = true
     loadGoogleScript()
       .then(() => {
@@ -98,11 +112,11 @@ export function GoogleButton({ onCredential, width = 300, disabled = false }: { 
         })
         id.renderButton(box.current, {
           type: 'standard',
-          theme: 'filled_black',
+          theme: 'outline', // the white pill: the black one puts the logo in a white circle that looks stuck on
           size: 'large',
           shape: 'pill',
           text: 'continue_with',
-          logo_alignment: 'left',
+          logo_alignment: 'center',
           width,
         })
         setState('ready')
@@ -151,14 +165,15 @@ export function GoogleButton({ onCredential, width = 300, disabled = false }: { 
   }
 
   return (
-    <div data-testid="auth-google" className="relative space-y-2">
+    <div ref={root} data-testid="auth-google" className="relative space-y-2">
       {real && (
         <div
           className={`flex justify-center transition-opacity duration-150 ${
             state === 'ready' ? 'opacity-100' : 'pointer-events-none absolute inset-0 opacity-0'
           } ${disabled || isPrompting ? 'pointer-events-none opacity-50' : ''}`}
         >
-          <div ref={box} />
+          {/* light on purpose: in a dark colour scheme the browser paints a white box behind Google's iframe */}
+          <div ref={box} className="min-h-10 [color-scheme:light]" />
         </div>
       )}
       {(!real || state !== 'ready') && (
