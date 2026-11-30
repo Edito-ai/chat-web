@@ -23,6 +23,8 @@ import { Sidebar } from './Sidebar'
 import { useNow } from './ActivityPanel'
 import { NeedPlanNotice } from './NeedPlanNotice'
 import { takeFreshStart } from './freshStart'
+import { DownloadSoftwareLink, QueueNotice, SoftwareBanner, useCanRunSoftware } from './SoftwareNotice'
+import { SoftwareNeededError } from './uploadLimits'
 import { TID } from './testIds'
 import { isSubscriptionRequired } from '@/account/lib/freeCredit'
 import { ProductTour } from '@/tour/ProductTour'
@@ -131,6 +133,7 @@ export function ChatScreen() {
 
   // (the "typing" bubble shown while a message is being sent has no job yet: nothing is running)
   const active = activeAssistant(messages)
+  const canRunSoftware = useCanRunSoftware()
   const running = active !== null && active.jobId !== ''
   const stuck = useStuckNudge(running, active ? progressSignature(active) : '')
   // What the chat made lives in the side panel; the chat keeps a small button for each.
@@ -388,6 +391,8 @@ export function ChatScreen() {
           ) : null}
         </header>
 
+        <SoftwareBanner />
+
         {library && (
           <LibraryPage
             // a chat's earlier footage does not lock the library: only what is picked for the next message does
@@ -448,12 +453,16 @@ export function ChatScreen() {
                     {t('chat.needCredit')}
                   </p>
                 ) : (
-                  <InlineError error={actionError} />
+                  <div className="flex min-w-0 flex-wrap items-center gap-2">
+                    <InlineError error={actionError} />
+                    {canRunSoftware && actionError instanceof SoftwareNeededError && <DownloadSoftwareLink testId="software-limit-download" />}
+                  </div>
                 )}
                 <IconButton size="sm" icon={X} aria-label={t('common.close')} onClick={clearActionError} />
               </div>
             )}
             {problem && <InlineError message={t(PROBLEM_KEY[problem])} />}
+            <QueueNotice status={active?.status} message={active?.message} />
             <input
               ref={fileRef}
               data-testid="chat-file-input"

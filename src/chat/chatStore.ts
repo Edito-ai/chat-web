@@ -8,6 +8,7 @@ import { getChatApi, toSnapshot, type LibraryVideo } from './chatApi'
 import { createChatProject, deleteAsset, uploadPicture, uploadVideo } from './chatUploads'
 import { looksLikeVideo, probeVideo, type VideoProbe } from './probe'
 import { shapeFor } from './projectShape'
+import { uploadLimitProblem } from './uploadLimits'
 import {
   activeAssistant, applySnapshot, capMessages, finishLocally, isTerminal, lastCompleted, newAssistant,
 } from './chatState'
@@ -37,6 +38,8 @@ export interface ChatAttachment {
   error: string | null
   /** Picked from the library. (Uploads stay in the library too: removing a chip only detaches it.) */
   fromLibrary?: boolean
+  /** The file's size in bytes; unknown for a library video. */
+  size?: number
 }
 
 /** A picture (a logo, a photo) the message places in the video. One per message. */
@@ -472,6 +475,12 @@ export const useChat = create<ChatState>()(
           if (notVideo.length > 0) set({ actionError: new Error(`Not a video: ${notVideo.join(', ')}`) })
           return
         }
+        // Too many or too big: say so now and upload none of them.
+        const over = uploadLimitProblem(get().attachments, files.map((f) => f.size))
+        if (over) {
+          set({ actionError: over })
+          return
+        }
         set({ busy: true, actionError: null })
         try {
           const probed: { file: File; probe: VideoProbe }[] = []
@@ -495,7 +504,7 @@ export const useChat = create<ChatState>()(
               attachments: [
                 ...s.attachments,
                 ...items.map((i): ChatAttachment => ({
-                  id: i.id, name: i.file.name, state: 'uploading', progress: 0, videoId: null, error: null,
+                  id: i.id, name: i.file.name, state: 'uploading', progress: 0, videoId: null, error: null, size: i.file.size,
                 })),
               ],
             }))
@@ -521,6 +530,8 @@ export const useChat = create<ChatState>()(
         set((s) => {
           const have = new Set(s.attachments.map((a) => a.videoId))
           const fresh = items.filter((i) => !have.has(i.id))
+          const over = uploadLimitProblem(s.attachments, fresh.map(() => 0))
+          if (over) return { actionError: over }
           return {
             // A chat with no footage yet has nothing tied to its project, so it moves to the picked videos' project.
             projectId: s.videoIds.length === 0 && s.attachments.length === 0 ? items[0]!.projectId : s.projectId,
@@ -697,6 +708,8 @@ export const useChat = create<ChatState>()(
       uploadForAnswer: async (file, onProgress) => {
         const isPicture = looksLikePicture(file)
         if (!isPicture && !looksLikeVideo(file)) throw new Error(`Not a photo or video: ${file.name}`)
+        const over = isPicture ? null : uploadLimitProblem([], [file.size])
+        if (over) throw over
         const probe = isPicture ? null : await probeVideo(file)
         let projectId = get().projectId
         if (!projectId) {
@@ -768,6 +781,8 @@ export const useChat = create<ChatState>()(
         const hold = () => api.answerLook?.(jobId, { hold: true }).catch(() => undefined)
         try {
           if (!looksLikeVideo(file)) return `Not a video: ${file.name}`
+          const over = uploadLimitProblem([], [file.size])
+          if (over) return over.message
           void hold()
           const probe = await probeVideo(file)
           const projectId = get().projectId ?? (await createChatProject(shapeFor(probe.width, probe.height)))
