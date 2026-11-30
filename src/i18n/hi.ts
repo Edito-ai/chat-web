@@ -687,7 +687,7 @@ export const hi: Record<MessageKey, string> = {
   'tour.eyebrow.step': 'Step {n} of {total}',
   'tour.eyebrow.done': 'All set',
   'software.download': 'सॉफ़्टवेयर डाउनलोड करें',
-  'software.banner': 'बेहतर अनुभव के लिए Broll सॉफ़्टवेयर डाउनलोड करें।',
+  'software.banner': 'बेहतर अनुभव के लिए',
   'software.queue': 'अभी एडिट लाइन में लगे हैं। बेहतर अनुभव के लिए Broll सॉफ़्टवेयर डाउनलोड करें।',
   'announce.resolve.title': 'Broll ab DaVinci Resolve में है',
   'announce.resolve.body': 'DaVinci Resolve Studio के लिए Broll प्लगइन लाइव है, Windows और Mac दोनों पर। Resolve के अंदर ही Broll से चैट करें और अपने फ़ुटेज पर असली टाइमलाइन पाएँ।',

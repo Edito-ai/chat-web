@@ -34,7 +34,10 @@ export function DownloadSoftwareLink({ testId }: { testId: string }) {
   )
 }
 
-/** The line under the chat's header. Closing it hides it until the next visit. */
+/**
+ * A small pill at the right end of the chat's header; its right margin keeps it clear of the fixed "Help & feedback" button.
+ * The sentence shows only where there is room. Closing it hides it until the next visit.
+ */
 export function SoftwareBanner() {
   const { t } = useT()
   const can = useCanRunSoftware()
@@ -56,10 +59,23 @@ export function SoftwareBanner() {
     }
   }
   return (
-    <div data-testid="software-banner" role="note" className="flex shrink-0 items-center gap-2 border-b border-white/[0.06] bg-surface-2 px-3 py-2 sm:px-5">
-      <p className="min-w-0 flex-1 text-label text-ink-1">{t('software.banner')}</p>
-      <DownloadSoftwareLink testId="software-banner-download" />
-      <IconButton data-testid="software-banner-close" size="sm" icon={X} aria-label={t('common.close')} onClick={close} />
+    <div
+      data-testid="software-banner"
+      role="note"
+      // same height and top as that button (it sits 4px below the header's middle)
+      className="relative top-1 ml-auto mr-[12.5rem] hidden h-11 min-w-0 shrink-0 items-center gap-1 rounded-full border border-white/10 bg-white/[0.04] pl-1 pr-1 md:flex xl:pl-4"
+    >
+      <p className="mr-2 hidden whitespace-nowrap text-label text-ink-3 xl:block">{t('software.banner')}</p>
+      <a
+        data-testid="software-banner-download"
+        href={SOFTWARE_URL}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-white/10 px-3 text-label font-semibold text-ink-0 transition-colors hover:bg-white/20"
+      >
+        <Download size={14} aria-hidden /> {t('software.download')}
+      </a>
+      <IconButton data-testid="software-banner-close" size="sm" icon={X} aria-label={t('common.close')} onClick={close} className="!rounded-full" />
     </div>
   )
 }

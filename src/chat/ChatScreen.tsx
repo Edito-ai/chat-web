@@ -389,9 +389,8 @@ export function ChatScreen() {
               </Button>
             </>
           ) : null}
+          <SoftwareBanner />
         </header>
-
-        <SoftwareBanner />
 
         {library && (
           <LibraryPage

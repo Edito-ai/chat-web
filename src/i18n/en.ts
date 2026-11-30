@@ -686,7 +686,7 @@ export const en = {
   'tour.eyebrow.step': 'Step {n} of {total}',
   'tour.eyebrow.done': 'All set',
   'software.download': 'Download software',
-  'software.banner': 'For a smoother experience, download the Broll software.',
+  'software.banner': 'For a smoother experience',
   'software.queue': 'Edits are waiting in line right now. For a smoother experience, download the Broll software.',
   'announce.resolve.title': 'Broll is now in DaVinci Resolve',
   'announce.resolve.body': 'The Broll plugin for DaVinci Resolve Studio is live, for Windows and Mac. Chat with Broll inside Resolve and get the edit as a real timeline on your own footage.',
