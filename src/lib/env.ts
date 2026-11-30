@@ -9,3 +9,6 @@ export const EDITOR_URL: string = (process.env.NEXT_PUBLIC_EDITOR_URL || '').tri
 
 /** The public marketing site (where the DaVinci Resolve plugin is downloaded). Override with NEXT_PUBLIC_MARKETING_URL. */
 export const MARKETING_URL: string = (process.env.NEXT_PUBLIC_MARKETING_URL || 'https://www.trybroll.com').replace(/\/+$/, '')
+
+/** Google Analytics 4 Measurement ID (e.g. G-XXXXXXXXXX). Empty = GA4 tracking disabled. */
+export const GA_MEASUREMENT_ID: string = (process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID || '').trim()

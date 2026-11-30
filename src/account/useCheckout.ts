@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react'
+import { trackBillingEvent } from '@/lib/analytics'
 import { openCheckoutTab } from './lib/checkout'
 
 /**
@@ -16,6 +17,7 @@ export function useCheckout(messages: { unsafe: string }) {
       setBusy(key)
       setError(null)
       setUrl(null)
+      trackBillingEvent('begin_checkout', { item: key })
       const tab = openCheckoutTab()
       try {
         const target = await start()

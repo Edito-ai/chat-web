@@ -7,6 +7,7 @@ import { useAuth } from '@/auth/authStore'
 import { useChat } from '@/chat/chatStore'
 import { API_BASE } from '@/lib/env'
 import { cleanPath, logActivity, startActivityLog } from '@/lib/activity'
+import { clearGAUser, identifyGAUser, trackPageView } from '@/lib/analytics'
 
 /**
  * Starts the activity log for support and product decisions (pages, chats opened, clicks, errors; never typed field
@@ -33,7 +34,15 @@ export function ActivityLog() {
     const unsubscribe = useChat.subscribe((s, prev) => {
       if (s.jobId !== prev.jobId) logActivity(s.jobId ? 'nav.chat' : 'nav.new_chat', { chatId: s.jobId })
     })
+    const syncAuth = () => {
+      const a = useAuth.getState()
+      if (a.status === 'authenticated' && a.user?.id) identifyGAUser(a.user.id)
+      else if (a.status === 'unauthenticated') clearGAUser()
+    }
+    syncAuth()
+    const unsubscribeAuth = useAuth.subscribe(syncAuth)
     return () => {
+      unsubscribeAuth()
       unsubscribe()
       stop()
     }
@@ -41,7 +50,10 @@ export function ActivityLog() {
 
   useEffect(() => {
     const next = cleanPath(path)
-    if (page.current !== next) logActivity('nav.screen', { from: page.current, to: next })
+    if (page.current !== next) {
+      logActivity('nav.screen', { from: page.current, to: next })
+      trackPageView(next)
+    }
     page.current = next
   }, [path])
 

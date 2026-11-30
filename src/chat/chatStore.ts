@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { turnResult } from './versions'
 import { useAuth } from '@/auth/authStore'
+import { trackChatEvent } from '@/lib/analytics'
 import { ApiError } from '@/lib/apiClient'
 import { userMessage } from '@/lib/friendlyError'
 import { getChatApi, toSnapshot, type LibraryVideo } from './chatApi'
@@ -670,6 +671,7 @@ export const useChat = create<ChatState>()(
             userId: currentUserId(),
           }))
           absorb(snap)
+          trackChatEvent('ai_prompt_sent', { follow_up: followUp, attachments: attached.length, turn: snap.turn })
           if (!isTerminal(snap.status)) void pollJob(snap.jobId)
           void get().loadHistory()
         } catch (e) {

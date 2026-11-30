@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { API_BASE } from '@/lib/env'
+import { trackAuthEvent, trackGAEvent } from '@/lib/analytics'
 import { apiClient, fetchOrExplain } from '@/lib/apiClient'
 import { friendlyError, isServerTrouble, userMessage } from '@/lib/friendlyError'
 
@@ -294,7 +295,9 @@ export const useAuth = create<AuthState>()(
         loginWithCode: async (email, code) => {
           set({ loading: true, error: null })
           try {
-            return afterIdentity(await authFetch('/auth/otp/verify', { email, code, allowSignup: true }))
+            const result = afterIdentity(await authFetch('/auth/otp/verify', { email, code, allowSignup: true }))
+            if (result === 'signedIn') trackAuthEvent('login', 'email')
+            return result
           } catch (e) {
             set({ loading: false, error: userMessage(e, 'That code did not work. Please check it or ask for a new one.') })
             throw e
@@ -304,7 +307,9 @@ export const useAuth = create<AuthState>()(
         loginWithGoogle: async (idToken) => {
           set({ loading: true, error: null })
           try {
-            return afterIdentity(await authFetch('/auth/google', { idToken }))
+            const result = afterIdentity(await authFetch('/auth/google', { idToken }))
+            if (result === 'signedIn') trackAuthEvent('login', 'google')
+            return result
           } catch (e) {
             set({ loading: false, error: userMessage(e, 'Google sign-in did not work. Please try again, or use your email.') })
             throw e
@@ -320,6 +325,7 @@ export const useAuth = create<AuthState>()(
               signupToken: pending.signupToken, ...payload, ...(legalConsent ? { legalConsent } : {}),
             })
             startSession(data)
+            trackAuthEvent('sign_up', pending.via)
             set({ celebration: data.credit ?? { status: 'off', usd: 0, tokens: 0 } })
           } catch (e) {
             signupFailed(e, 'Could not create your account')
@@ -336,6 +342,7 @@ export const useAuth = create<AuthState>()(
               user: data.user ? { ...(s.user ?? data.user), ...data.user } : s.user,
               celebration: data.credit ?? { status: 'off', usd: 0, tokens: 0 },
             }))
+            trackGAEvent('onboarding_complete')
           } catch (e) {
             set({ loading: false, error: userMessage(e, 'We could not save your answers. Please try again.') })
             throw e

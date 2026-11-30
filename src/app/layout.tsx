@@ -10,6 +10,7 @@ import './globals.css'
 import { ActivityLog } from '@/components/ActivityLog'
 import { LocaleSync } from '@/components/LocaleSync'
 import { ServerWaking } from '@/components/ServerWaking'
+import { GA_MEASUREMENT_ID } from '@/lib/env'
 import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from '@/lib/site'
 
 const TITLE = `${SITE_NAME}: edit your video by chatting`
@@ -56,6 +57,23 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             fbq('track', 'PageView');
           `}
         </Script>
+        {GA_MEASUREMENT_ID ? (
+          <>
+            <Script
+              src={`https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(GA_MEASUREMENT_ID)}`}
+              strategy="afterInteractive"
+            />
+            <Script id="google-analytics" strategy="afterInteractive">
+              {`
+                window.dataLayer = window.dataLayer || [];
+                function gtag(){dataLayer.push(arguments);}
+                window.gtag = gtag;
+                gtag('js', new Date());
+                gtag('config', ${JSON.stringify(GA_MEASUREMENT_ID)}, { send_page_view: false });
+              `}
+            </Script>
+          </>
+        ) : null}
       </head>
       <body>
         <noscript>

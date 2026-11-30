@@ -9,6 +9,8 @@
  * This file imports nothing from the app (the API client reports errors into it); `components/ActivityLog.tsx` connects the stores. The same file is in Frontend `src/shared/services/activity.ts`: keep them alike.
  */
 
+import { forwardActivityToGA } from './analytics'
+
 export interface ActivityAuth {
   userId: string
   token: string
@@ -97,6 +99,7 @@ export function logActivity(eventType: string, data: Record<string, unknown> = {
       if (v === undefined || v === null || v === '') continue
       payload[k] = typeof v === 'string' ? clean(v) : v
     }
+    forwardActivityToGA(eventType, data)
     queue.push({ eventType, payload: fit(payload), userId: config.getAuth()?.userId ?? null })
     if (queue.length > MAX_QUEUE) queue.splice(0, queue.length - MAX_QUEUE)
     if (queue.length >= FLUSH_AT) void flushActivity()
