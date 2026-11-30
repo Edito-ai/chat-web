@@ -380,14 +380,14 @@ export function ChatScreen() {
             <span className="sr-only sm:hidden">{t('chat.new')}</span>
           </Button>
           {signedIn ? null : authStatus === 'unauthenticated' ? (
-            <>
+            <div className="ml-auto mr-12 flex shrink-0 items-center gap-1 sm:gap-2 md:ml-0 md:mr-0">
               <Button data-testid="chat-login" variant="ghost" onClick={() => router.push('/login')}>
                 {t('auth.loginShort')}
               </Button>
               <Button data-testid="chat-register" variant="primary" onClick={() => router.push('/register')}>
                 {t('auth.register')}
               </Button>
-            </>
+            </div>
           ) : null}
           <SoftwareBanner />
         </header>
@@ -431,12 +431,12 @@ export function ChatScreen() {
           data-centered={empty}
           className={clsx(
             'px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2 sm:px-4',
-            library ? 'hidden' : empty ? 'flex flex-1 flex-col justify-center pb-[14vh]' : 'shrink-0',
+            library ? 'hidden' : empty ? 'scroll-thin flex min-h-0 flex-1 flex-col overflow-y-auto md:pb-[14vh] [@media(max-height:739px)]:!pb-2' : 'shrink-0',
           )}
         >
-          <div className="mx-auto w-full max-w-4xl space-y-2">
+          <div className={clsx('mx-auto w-full max-w-4xl space-y-2', empty && 'my-auto')}>
             {empty && (
-              <div className="animate-rise pb-8 text-center">
+              <div className="animate-rise pb-4 text-center sm:pb-8">
                 <h2 className="bg-gradient-to-b from-white to-white/60 bg-clip-text font-display text-[clamp(1.6rem,4vw,2.6rem)] font-semibold leading-tight tracking-tight text-transparent">
                   {t(greetKey())}
                   {user?.name ? `, ${user.name.trim().split(/\s+/)[0]}` : ''}
@@ -504,7 +504,7 @@ export function ChatScreen() {
               onRemoveQueued={removeQueued}
             />
             {empty && (
-              <ul className="mt-5 grid animate-rise gap-2.5 sm:grid-cols-3" aria-label={t('chat.starter.aria')}>
+              <ul className="mt-5 hidden animate-rise gap-2.5 sm:grid sm:grid-cols-3" aria-label={t('chat.starter.aria')}>
                 {STARTERS.map(({ id, Icon }) => (
                   <li key={id}>
                     <button
