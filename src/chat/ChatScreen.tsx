@@ -41,6 +41,7 @@ const PROBLEM_KEY: Record<ChatSendProblem, MessageKey> = {
   noPrompt: 'chat.problem.noPrompt',
   uploading: 'chat.problem.uploading',
   uploadFailed: 'chat.problem.uploadFailed',
+  noMedia: 'chat.problem.noMedia',
 }
 
 const EXAMPLES = [1, 2, 3, 4] as const
@@ -73,6 +74,9 @@ export function ChatScreen() {
   const messages = useChat((s) => s.messages)
   const attachments = useChat((s) => s.attachments)
   const pictures = useChat((s) => s.pictures)
+  const reelMode = useChat((s) => s.reelMode)
+  const reelJob = useChat((s) => s.reelJob)
+  const reelPictures = useChat((s) => s.reelPictures)
   const placementJobId = useChat((s) => s.placementJobId)
   const busy = useChat((s) => s.busy)
   const actionError = useChat((s) => s.actionError)
@@ -486,11 +490,11 @@ export function ChatScreen() {
                 if (problem) setProblem(null)
               }}
               textareaRef={textareaRef}
-              placeholder={t(asking ? 'chat.question.placeholder' : hasVideo ? 'chat.composer.placeholderFollowUp' : 'chat.composer.placeholder')}
+              placeholder={t(reelMode ? 'chat.reel.placeholder' : asking ? 'chat.question.placeholder' : hasVideo ? 'chat.composer.placeholderFollowUp' : 'chat.composer.placeholder')}
               hints={hints}
               attachments={attachments}
               onRemoveAttachment={removeAttachment}
-              pictures={pictures}
+              pictures={reelMode || reelJob ? reelPictures : pictures}
               onRemovePicture={removePicture}
               onAttachClick={() => (requireAuth() ? fileRef.current?.click() : undefined)}
               attachDisabled={busy || sendBlocked}

@@ -54,7 +54,7 @@ export interface ChatPicture {
 }
 
 /** Why a send could not start; the screen maps the code to copy. */
-export type ChatSendProblem = 'noVideo' | 'noPrompt' | 'uploading' | 'uploadFailed'
+export type ChatSendProblem = 'noVideo' | 'noPrompt' | 'uploading' | 'uploadFailed' | 'noMedia'
 
 const PICTURE_NAME = /\.(jpe?g|png|webp)$/i
 /** A still picture (not a video): it goes to the placement, never to the footage list. */
@@ -80,6 +80,13 @@ interface ChatState {
   attachments: ChatAttachment[]
   /** Pictures for the next message (logo, photo): placed in the video at the position and time the user says. */
   pictures: ChatPicture[]
+  /** Reel mode: the next message makes a reel from the photos and clips attached to it. */
+  reelMode: boolean
+  /** The photos of that reel (any number; videos ride in `attachments`). */
+  reelPictures: ChatPicture[]
+  /** The open chat is a reel: photos attached to a follow-up all join it. */
+  reelJob: boolean
+  setReelMode: (on: boolean) => void
   /** The job that is waiting for the answer about where a picture goes (the next message is that answer); null = none. */
   placementJobId: string | null
   /** New bounds / title for one clip of a clipping chat. Resolves with the reason when it fails. */
@@ -192,6 +199,7 @@ function absorb(snap: ChatJobSnapshot): void {
   useChat.setState((s) => ({
     jobId: snap.jobId,
     canFollowUp: snap.canFollowUp,
+    reelJob: snap.reel === true,
     remote: snap.remote ?? null,
     videoIds: snap.videoIds.length > 0 ? snap.videoIds : s.videoIds,
     projectId: snap.projectId ?? s.projectId,
@@ -221,6 +229,44 @@ async function attachPicture(file: File): Promise<void> {
   } catch (e) {
     setPicture(id, { state: 'failed', error: userMessage(e) })
   }
+}
+
+const REEL_MAX_MEDIA = 24
+/** The message itself asks for a reel. */
+const REEL_WORD = /\breels?\b|\u0930\u0940\u0932/i
+
+function setReelPicture(id: string, patch: Partial<ChatPicture>): void {
+  useChat.setState((s) => ({ reelPictures: s.reelPictures.map((p) => (p.id === id ? { ...p, ...patch } : p)) }))
+}
+
+/** Photos for a reel: any number, each uploaded on its own (the reel is made from all of them). */
+async function attachReelPictures(files: File[]): Promise<void> {
+  const room = Math.max(0, REEL_MAX_MEDIA - useChat.getState().reelPictures.length - useChat.getState().attachments.length)
+  const take = files.slice(0, room)
+  if (take.length < files.length) useChat.setState({ actionError: new Error(`A reel takes up to ${REEL_MAX_MEDIA} photos and clips.`) })
+  const added = take.map((file) => ({ id: newId(), file }))
+  useChat.setState((s) => ({
+    reelPictures: [...s.reelPictures, ...added.map((a): ChatPicture => ({ id: a.id, name: a.file.name, state: 'uploading', assetId: null, error: null }))],
+  }))
+  let projectId = useChat.getState().projectId
+  try {
+    if (!projectId) {
+      projectId = await createChatProject(shapeFor(null, null))
+      useChat.setState({ projectId, userId: currentUserId() })
+    }
+  } catch (e) {
+    for (const a of added) setReelPicture(a.id, { state: 'failed', error: userMessage(e) })
+    return
+  }
+  await Promise.all(
+    added.map(async (a) => {
+      try {
+        setReelPicture(a.id, { state: 'ready', assetId: await uploadPicture(projectId!, a.file) })
+      } catch (e) {
+        setReelPicture(a.id, { state: 'failed', error: userMessage(e) })
+      }
+    }),
+  )
 }
 
 /** The template chooser of a job leaves the screen (an answer was accepted). */
@@ -347,7 +393,7 @@ export function openQuestion(messages: readonly ChatMessage[]): { jobId: string;
 }
 
 const EMPTY_CHAT = {
-  messages: [] as ChatMessage[], attachments: [] as ChatAttachment[], pictures: [] as ChatPicture[], placementJobId: null as string | null,
+  messages: [] as ChatMessage[], attachments: [] as ChatAttachment[], pictures: [] as ChatPicture[], reelMode: false, reelJob: false, reelPictures: [] as ChatPicture[], placementJobId: null as string | null,
   projectId: null, jobId: null,
   canFollowUp: false, remote: null as string | null, videoIds: [] as string[], actionError: null, pollLostJobId: null,
   queue: [] as QueuedMessage[],
@@ -365,6 +411,13 @@ export const useChat = create<ChatState>()(
       messages: [],
       attachments: [],
       pictures: [],
+      reelMode: false,
+      reelJob: false,
+      reelPictures: [],
+      setReelMode: (on) => {
+        if (!on) for (const p of get().reelPictures) if (p.assetId) void deleteAsset(p.assetId)
+        set({ reelMode: on, ...(on ? {} : { reelPictures: [], attachments: [] }), actionError: null })
+      },
       placementJobId: null,
       queue: [],
       busy: false,
@@ -454,7 +507,7 @@ export const useChat = create<ChatState>()(
           const snap = toSnapshot(wire)
           set({
             ...EMPTY_CHAT, messages, jobId: wire.id, projectId: wire.projectId ?? null, userId: currentUserId(),
-            canFollowUp: snap.canFollowUp, remote: snap.remote ?? null, videoIds: snap.videoIds,
+            canFollowUp: snap.canFollowUp, reelJob: snap.reel === true, remote: snap.remote ?? null, videoIds: snap.videoIds,
           })
           if (!isTerminal(snap.status)) void pollJob(wire.id)
         } catch (e) {
@@ -464,7 +517,20 @@ export const useChat = create<ChatState>()(
         }
       },
 
-      attach: async (all) => {
+      attach: async (all0) => {
+        let all = all0
+        // two or more photos together make a reel (a single one stays the picture the edit places); the ones already attached join it
+        const photos0 = all0.filter(looksLikePicture)
+        if (!get().reelMode && !get().reelJob && (photos0.length >= 2 || (photos0.length === 1 && get().pictures.length > 0))) {
+          set((s) => ({ reelMode: true, reelPictures: [...s.reelPictures, ...s.pictures], pictures: [] }))
+        }
+        if (get().reelMode || get().reelJob) {
+          // reel mode (or a follow-up in a reel chat): every photo is part of the reel; the clips go on as footage below
+          const photos = all.filter(looksLikePicture)
+          if (photos.length > 0) await attachReelPictures(photos)
+          all = all.filter((f) => !looksLikePicture(f))
+          if (all.length === 0) return
+        }
         // a picture (logo, photo) is not footage: it goes to the placement, and the rest goes on as before
         const pictures = all.filter(looksLikePicture)
         if (pictures.length > 0) await attachPicture(pictures[pictures.length - 1]!)
@@ -521,9 +587,9 @@ export const useChat = create<ChatState>()(
       },
 
       removePicture: (id) => {
-        const gone = get().pictures.find((p) => p.id === id)
+        const gone = get().pictures.find((p) => p.id === id) ?? get().reelPictures.find((p) => p.id === id)
         if (gone?.assetId) void deleteAsset(gone.assetId)
-        set((s) => ({ pictures: s.pictures.filter((p) => p.id !== id) }))
+        set((s) => ({ pictures: s.pictures.filter((p) => p.id !== id), reelPictures: s.reelPictures.filter((p) => p.id !== id) }))
       },
 
       attachFromLibrary: (items) => {
@@ -559,6 +625,10 @@ export const useChat = create<ChatState>()(
       },
 
       send: async (rawPrompt, whenBusy) => {
+        // a message that asks for a reel and comes with a photo: the photo is part of the reel
+        if (!get().reelMode && !get().reelJob && get().pictures.length > 0 && REEL_WORD.test(rawPrompt)) {
+          set((s) => ({ reelMode: true, reelPictures: [...s.reelPictures, ...s.pictures], pictures: [] }))
+        }
         const s0 = get()
         const prompt = rawPrompt.trim()
         // The backend asked a question: a typed line (nothing attached) is its answer, not a new turn.
@@ -628,13 +698,18 @@ export const useChat = create<ChatState>()(
         if (s0.attachments.some((a) => a.state === 'failed' || !a.videoId)) return 'uploadFailed'
         if (s0.pictures.some((p) => p.state === 'uploading')) return 'uploading'
         if (s0.pictures.some((p) => p.state === 'failed')) return 'uploadFailed'
+        if (s0.reelMode) {
+          if (s0.reelPictures.some((p) => p.state === 'uploading')) return 'uploading'
+          if (s0.reelPictures.some((p) => p.state === 'failed')) return 'uploadFailed'
+          if (s0.reelPictures.length + s0.attachments.length === 0) return 'noMedia'
+        }
         const overlayIds = s0.pictures.flatMap((p) => (p.assetId ? [p.assetId] : []))
 
         // The message shows at once with the assistant "typing" while the server reads it (a model call, a few seconds),
         // like any chat. The typing bubble becomes the real answer when the server replies; both go if the send fails.
         const user: ChatMessage = {
           id: newId(), role: 'user', text: prompt,
-          attachments: [...s0.attachments.map((a) => a.name), ...s0.pictures.map((p) => `${p.name} (picture)`)],
+          attachments: [...s0.attachments.map((a) => a.name), ...s0.pictures.map((p) => `${p.name} (picture)`), ...s0.reelPictures.map((p) => p.name)],
         }
         const typing: ChatAssistantMessage = { ...newAssistant(newId(), '', 0), kind: 'chat' }
         set((s) => ({ busy: true, actionError: null, messages: capMessages([...s.messages, user, typing]) }))
@@ -642,9 +717,10 @@ export const useChat = create<ChatState>()(
           const api = getChatApi()
           const attached = s0.attachments.map((a) => a.videoId!)
           let snap: ChatJobSnapshot
-          if (followUp) {
+          if (followUp && !s0.reelMode) {
             // the old call shapes stay as they were when nothing new is attached (a picture is the last argument)
-            if (overlayIds.length > 0) snap = await api.followUp(s0.jobId!, prompt, undefined, attached, overlayIds)
+            if (s0.reelJob && s0.reelPictures.length > 0) snap = await api.followUp(s0.jobId!, prompt, undefined, attached, s0.reelPictures.flatMap((p) => (p.assetId ? [p.assetId] : [])))
+            else if (overlayIds.length > 0) snap = await api.followUp(s0.jobId!, prompt, undefined, attached, overlayIds)
             else snap = await api.followUp(s0.jobId!, prompt, undefined, attached)
           } else {
             // Words only is fine: a conversation needs a home, not footage. Footage can come with a later message.
@@ -654,8 +730,9 @@ export const useChat = create<ChatState>()(
               set({ projectId, userId: currentUserId() })
             }
             snap = await api.createJob({
-              projectId, videoIds: attached.length > 0 ? attached : s0.videoIds, prompt,
+              projectId, videoIds: s0.reelMode ? [] : attached.length > 0 ? attached : s0.videoIds, prompt,
               ...(overlayIds.length > 0 ? { overlayIds } : {}),
+              ...(s0.reelMode ? { kind: 'reel' as const, auto: !REEL_WORD.test(prompt), mediaIds: [...s0.reelPictures.flatMap((p) => (p.assetId ? [p.assetId] : [])), ...attached] } : {}),
               // this chat's last job is over but takes no follow-up (a reply, a failed edit, clips): the new job is its next
               // turn, so the conversation stays one chat (a chat copied from another server cannot run anything here)
               ...(s0.jobId && !s0.remote ? { chatId: s0.jobId } : {}),
@@ -668,6 +745,8 @@ export const useChat = create<ChatState>()(
             ),
             attachments: [],
             pictures: [],
+            reelPictures: [],
+            reelMode: false,
             userId: currentUserId(),
           }))
           absorb(snap)

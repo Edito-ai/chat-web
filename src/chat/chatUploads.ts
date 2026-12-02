@@ -83,7 +83,7 @@ export async function uploadPicture(projectId: string, file: File, opts: UploadO
   form.set('kind', 'image')
   form.set('duration', '0')
   form.set('file', file, file.name)
-  const body = await apiClient.upload(`/projects/${encodeURIComponent(projectId)}/media`, form, { signal: opts.signal })
+  const body = await apiClient.upload(`${STORE}/projects/${encodeURIComponent(projectId)}/media`, form, { signal: opts.signal })
   opts.onProgress?.(1)
   return body.id as string
 }

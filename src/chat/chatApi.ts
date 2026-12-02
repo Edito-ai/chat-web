@@ -8,6 +8,7 @@ import type { ActivityEvent, ChatAnalysis, ChatApi, ChatQuestion, ChatJobSnapsho
 export interface ChatJobWire {
   id: string
   videoIds?: string[]
+  reel?: boolean
   state?: string
   message?: string | null
   progress?: number | null
@@ -231,6 +232,7 @@ export function toSnapshot(w: ChatJobWire): ChatJobSnapshot {
     reply: w.reply ?? null,
     videoIds: w.videoIds ?? [],
     canFollowUp: w.canFollowUp ?? false,
+    ...(w.reel ? { reel: true } : {}),
     remote: w.remote ?? null,
     kind: w.kind,
     suggestions: toSuggestions(w.suggestions),
@@ -262,6 +264,7 @@ export const httpChatApi: ChatApi = {
         {
           projectId: input.projectId, videoIds: input.videoIds, prompt: input.prompt,
           ...(input.overlayIds?.length ? { overlayIds: input.overlayIds } : {}),
+          ...(input.kind === 'reel' ? { kind: 'reel', mediaIds: input.mediaIds ?? [], ...(input.auto ? { auto: true } : {}) } : {}),
           ...(input.chatId ? { chatId: input.chatId } : {}),
         },
         { signal },
