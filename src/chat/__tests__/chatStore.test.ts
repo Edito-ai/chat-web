@@ -609,3 +609,31 @@ describe('chat store: a follow-up in a reel chat', () => {
     expect(api.followUp).toHaveBeenCalledWith('job-1', 'add these too', undefined, ['remote-c.mp4'], ['pic-a.jpg', 'pic-b.jpg'])
   })
 })
+
+describe('chat store: a reel starts by itself', () => {
+  const photo = (name: string) => new File(['x'], name, { type: 'image/jpeg' })
+
+  it('two photos together are a reel', async () => {
+    await useChat.getState().attach([photo('a.jpg'), photo('b.jpg')])
+    await tick(0)
+    expect(useChat.getState().reelMode).toBe(true)
+    expect(useChat.getState().reelPictures).toHaveLength(2)
+    expect(useChat.getState().pictures).toHaveLength(0)
+  })
+
+  it('a single photo stays the picture the edit places', async () => {
+    await useChat.getState().attach([photo('logo.jpg')])
+    await tick(0)
+    expect(useChat.getState().reelMode).toBe(false)
+    expect(useChat.getState().pictures).toHaveLength(1)
+  })
+
+  it('a photo and the word reel in the message make a reel', async () => {
+    const api = fakeApi(async (id) => running(id))
+    setChatApi(api)
+    await useChat.getState().attach([photo('a.jpg'), file('c.mp4')])
+    await tick(0)
+    expect(await useChat.getState().send('make an instagram reel from these')).toBeNull()
+    expect(api.createJob.mock.calls[0]![0]).toMatchObject({ kind: 'reel', mediaIds: ['pic-a.jpg', 'remote-c.mp4'] })
+  })
+})

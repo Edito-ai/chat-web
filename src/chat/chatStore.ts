@@ -517,6 +517,11 @@ export const useChat = create<ChatState>()(
 
       attach: async (all0) => {
         let all = all0
+        // two or more photos together make a reel (a single one stays the picture the edit places); the ones already attached join it
+        const photos0 = all0.filter(looksLikePicture)
+        if (!get().reelMode && !get().reelJob && (photos0.length >= 2 || (photos0.length === 1 && get().pictures.length > 0))) {
+          set((s) => ({ reelMode: true, reelPictures: [...s.reelPictures, ...s.pictures], pictures: [] }))
+        }
         if (get().reelMode || get().reelJob) {
           // reel mode (or a follow-up in a reel chat): every photo is part of the reel; the clips go on as footage below
           const photos = all.filter(looksLikePicture)
@@ -618,6 +623,10 @@ export const useChat = create<ChatState>()(
       },
 
       send: async (rawPrompt, whenBusy) => {
+        // a message that asks for a reel and comes with a photo: the photo is part of the reel
+        if (!get().reelMode && !get().reelJob && get().pictures.length > 0 && /\breels?\b|\u0930\u0940\u0932/i.test(rawPrompt)) {
+          set((s) => ({ reelMode: true, reelPictures: [...s.reelPictures, ...s.pictures], pictures: [] }))
+        }
         const s0 = get()
         const prompt = rawPrompt.trim()
         // The backend asked a question: a typed line (nothing attached) is its answer, not a new turn.

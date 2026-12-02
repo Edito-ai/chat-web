@@ -77,7 +77,6 @@ export function ChatScreen() {
   const reelMode = useChat((s) => s.reelMode)
   const reelJob = useChat((s) => s.reelJob)
   const reelPictures = useChat((s) => s.reelPictures)
-  const setReelMode = useChat((s) => s.setReelMode)
   const placementJobId = useChat((s) => s.placementJobId)
   const busy = useChat((s) => s.busy)
   const actionError = useChat((s) => s.actionError)
@@ -496,8 +495,6 @@ export function ChatScreen() {
               attachments={attachments}
               onRemoveAttachment={removeAttachment}
               pictures={reelMode || reelJob ? reelPictures : pictures}
-              reelMode={reelMode}
-              onToggleReel={() => (requireAuth() ? setReelMode(!reelMode) : undefined)}
               onRemovePicture={removePicture}
               onAttachClick={() => (requireAuth() ? fileRef.current?.click() : undefined)}
               attachDisabled={busy || sendBlocked}
