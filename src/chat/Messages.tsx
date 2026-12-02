@@ -14,6 +14,7 @@ import { ReplyText } from './ResultCard'
 import { splitReply } from './activity'
 import { ArtifactChip } from './ArtifactChip'
 import { kindOf, type Artifact } from './artifacts'
+import { FeedbackBar } from './FeedbackBar'
 import { ThinkingTrail } from './Thinking'
 import { QuestionCard } from './QuestionCard'
 import type { ChatAssistantMessage, ChatMessage, ChatSuggestion } from './chatTypes'
@@ -150,6 +151,7 @@ function AssistantBody({ msg, artifact, chips, onSuggest, onRetry }: {
           <div className="w-full max-w-3xl animate-rise space-y-3">
             <ReplyText text={splitReply(msg.reply).text || t('chat.result.ready')} />
             {artifact && <ArtifactChip artifact={artifact} />}
+            <FeedbackBar msg={msg} />
           </div>
         ) : msg.reply && msg.reply.trim() ? (
           // The edit answered with words, not a video (e.g. it asks what the video should be about): a reply to answer.

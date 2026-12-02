@@ -105,6 +105,7 @@ export function rebuildMessages(w: ChatJobWire): ChatMessage[] {
       durationSec: t.durationSec ?? null,
       kind: t.kind,
       suggestions: toSuggestions(t.suggestions),
+      ...(t.feedback ? { feedback: t.feedback } : {}),
       // each turn keeps its own steps ("thinking") and its error, so an earlier turn reads as it did while it ran
       ...(t.activity?.length ? { activity: toActivity(t.activity) } : {}),
       ...(t.state === 'failed' && t.error ? { error: t.error } : {}),

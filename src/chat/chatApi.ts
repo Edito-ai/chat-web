@@ -45,6 +45,8 @@ export interface ChatJobWire {
     activity?: ChatJobWire['activity']
     /** Why that turn failed. */
     error?: string | null
+    /** The person's rating of that turn. */
+    feedback?: { rating: 'up' | 'down'; reason?: string; tags?: string[] } | null
     /** Earlier words of that message, when it was changed. */
     edits?: { prompt: string; at?: string }[]
   }[]
@@ -355,4 +357,11 @@ export async function fetchShared(token: string, signal?: AbortSignal): Promise<
   } catch {
     return null
   }
+}
+
+/** Thumbs up / down on a finished turn; `rating: null` takes it back. Kept apart from ChatApi like the other small calls. */
+export async function sendFeedback(
+  jobId: string, turn: number, rating: 'up' | 'down' | null, reason = '', tags: string[] = [],
+): Promise<void> {
+  await apiClient.post(`${jobPath(jobId)}/feedback`, { turn, rating, reason, tags })
 }
