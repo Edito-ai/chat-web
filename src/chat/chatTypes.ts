@@ -332,6 +332,8 @@ export interface ChatAssistantMessage {
   activity?: ActivityEvent[]
   /** Templates waiting for the user's pick, while the turn is running. */
   lookChoice?: LookChoice | null
+  /** The person's thumbs up / down on this finished turn (and why), as the backend kept it. */
+  feedback?: { rating: 'up' | 'down'; reason?: string; tags?: string[] } | null
   /** The job asks where an attached picture goes; the user's next message is the answer (backend2 only). */
   placementQuestion?: string | null
   /** The final frames, waiting for "continue" or a typed change before the render (backend2 only). */

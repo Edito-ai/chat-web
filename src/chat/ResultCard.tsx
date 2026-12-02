@@ -1,5 +1,6 @@
 'use client'
 
+import { sendDownloaded } from './chatApi'
 import { useState } from 'react'
 import clsx from 'clsx'
 import { ChevronRight, Download, MinusCircle } from 'lucide-react'
@@ -136,6 +137,7 @@ export function ResultCard({ msg }: { msg: ChatAssistantMessage & { result: NonN
           data-testid="chat-download"
           href={result.downloadUrl ?? result.videoUrl}
           download={result.fileName ?? 'edited.mp4'}
+          onClick={() => sendDownloaded(msg.jobId, msg.turn)}
           target="_blank"
           rel="noopener noreferrer"
           className="inline-flex h-9 items-center gap-2 rounded-full bg-ink-0 px-4 text-label font-semibold text-surface-0 transition-opacity hover:opacity-90"

@@ -156,6 +156,8 @@ interface ChatState {
   /** Opening the app starts an empty chat: stops watching the previous one but never cancels it (it keeps running and stays in the sidebar). */
   startFresh: () => void
   retryPolling: () => void
+  /** Remember the person's rating on a finished turn's message, so it is still there after a reload (messages are kept in storage). */
+  setFeedback: (messageId: string, feedback: ChatAssistantMessage['feedback']) => void
   newChat: () => Promise<void>
   /** Signing out: stop everything and drop the transcript. */
   reset: () => void
@@ -956,6 +958,9 @@ export const useChat = create<ChatState>()(
           // Keep the stored URL; playback will say if it no longer works.
         }
       },
+
+      setFeedback: (messageId, feedback) =>
+        set((s) => ({ messages: s.messages.map((m) => (m.role === 'assistant' && m.id === messageId ? { ...m, feedback } : m)) })),
 
       retryPolling: () => {
         const lost = get().pollLostJobId
