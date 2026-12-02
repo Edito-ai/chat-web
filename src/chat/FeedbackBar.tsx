@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { ThumbsDown, ThumbsUp } from 'lucide-react'
 import { useT } from '@/i18n'
 import { sendFeedback } from './chatApi'
+import { useChat } from './chatStore'
 import type { ChatAssistantMessage } from './chatTypes'
 
 const TAGS = ['length', 'captions', 'music', 'cuts', 'style', 'other'] as const
@@ -18,11 +19,12 @@ export function FeedbackBar({ msg }: { msg: ChatAssistantMessage }) {
   const [reason, setReason] = useState(msg.feedback?.reason ?? '')
   const [sent, setSent] = useState(Boolean(msg.feedback?.reason || msg.feedback?.tags?.length))
 
+  const remember = useChat((s) => s.setFeedback)
   const [failed, setFailed] = useState(false)
   // A rating that did not reach the server must not look saved: go back to what was kept and say so.
   const save = (r: 'up' | 'down' | null, why = '', tg: string[] = [], back?: () => void) => {
     setFailed(false)
-    sendFeedback(msg.jobId, msg.turn, r, why, tg).catch(() => {
+    sendFeedback(msg.jobId, msg.turn, r, why, tg).then(() => remember(msg.id, r ? { rating: r, reason: why, tags: tg } : null)).catch(() => {
       setFailed(true)
       back?.()
     })

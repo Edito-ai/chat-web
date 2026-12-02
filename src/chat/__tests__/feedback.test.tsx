@@ -5,6 +5,7 @@ import { FeedbackBar } from '../FeedbackBar'
 import { rebuildMessages } from '../history'
 import { apiClient } from '@/lib/apiClient'
 import { sendFeedback } from '../chatApi'
+import { useChat } from '../chatStore'
 import type { ChatAssistantMessage } from '../chatTypes'
 
 const msg = (feedback?: ChatAssistantMessage['feedback']) =>
@@ -37,5 +38,13 @@ describe('FeedbackBar', () => {
     const post = vi.spyOn(apiClient, 'post').mockResolvedValue({})
     await sendFeedback('j', 2, 'down', 'no captions', ['captions'])
     expect(post).toHaveBeenCalledWith('/chat/jobs/j/feedback', { turn: 2, rating: 'down', reason: 'no captions', tags: ['captions'] })
+  })
+
+  it('the rating is written into the stored message, so a reload (messages are persisted) still shows it', () => {
+    useChat.setState({ messages: [msg()] } as never)
+    useChat.getState().setFeedback('j:1:a', { rating: 'up' })
+    expect((useChat.getState().messages[0] as ChatAssistantMessage).feedback?.rating).toBe('up')
+    useChat.getState().setFeedback('j:1:a', null)
+    expect((useChat.getState().messages[0] as ChatAssistantMessage).feedback).toBeNull()
   })
 })
