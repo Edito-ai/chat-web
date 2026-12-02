@@ -365,3 +365,8 @@ export async function sendFeedback(
 ): Promise<void> {
   await apiClient.post(`${jobPath(jobId)}/feedback`, { turn, rating, reason, tags })
 }
+
+/** The person pressed Download on a finished turn (a quiet signal; a failure never matters). */
+export function sendDownloaded(jobId: string, turn: number): void {
+  void apiClient.post(`${jobPath(jobId)}/downloaded`, { turn }).catch(() => undefined)
+}
