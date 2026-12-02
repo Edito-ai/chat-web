@@ -4,7 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const createChatProject = vi.fn(async (_shape: unknown) => 'proj-1')
 const uploadVideo = vi.fn(async (_p: string, f: File) => `remote-${f.name}`)
 const deleteAsset = vi.fn(async (_id: string) => undefined)
+const uploadPicture = vi.fn(async (_p: string, f: File) => `pic-${f.name}`)
 vi.mock('../chatUploads', () => ({
+  uploadPicture: (p: string, f: File) => uploadPicture(p, f),
   createChatProject: (s: unknown) => createChatProject(s),
   uploadVideo: (p: string, f: File) => uploadVideo(p, f),
   deleteAsset: (id: string) => deleteAsset(id),
@@ -559,5 +561,37 @@ describe('chat store: the message shows at once', () => {
     setChatApi(api)
     await useChat.getState().send('hi')
     expect(useChat.getState().messages).toEqual([])
+  })
+})
+
+describe('chat store: reel mode', () => {
+  const photo = (name: string) => new File(['x'], name, { type: 'image/jpeg' })
+
+  it('sends every photo and clip together as one reel', async () => {
+    const api = fakeApi(async (id) => running(id))
+    setChatApi(api)
+    useChat.getState().setReelMode(true)
+    await useChat.getState().attach([photo('a.jpg'), photo('b.jpg'), file('c.mp4')])
+    await tick(0)
+    expect(useChat.getState().reelPictures.map((p) => p.state)).toEqual(['ready', 'ready'])
+    expect(await useChat.getState().send('Meet the team, big title first')).toBeNull()
+    expect(api.createJob.mock.calls[0]![0]).toMatchObject({
+      kind: 'reel', videoIds: [], prompt: 'Meet the team, big title first', mediaIds: ['pic-a.jpg', 'pic-b.jpg', 'remote-c.mp4'],
+    })
+    expect(useChat.getState().reelMode).toBe(false)
+    expect(useChat.getState().reelPictures).toEqual([])
+  })
+
+  it('asks for the photos and clips first', async () => {
+    setChatApi(fakeApi(async (id) => running(id)))
+    useChat.getState().setReelMode(true)
+    expect(await useChat.getState().send('make a reel')).toBe('noMedia')
+  })
+
+  it('outside reel mode a photo is still one picture for the placement', async () => {
+    await useChat.getState().attach([photo('logo.jpg')])
+    await tick(0)
+    expect(useChat.getState().pictures).toHaveLength(1)
+    expect(useChat.getState().reelPictures).toHaveLength(0)
   })
 })

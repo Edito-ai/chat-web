@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useRef, type KeyboardEvent, type RefObject } from 'react'
 import clsx from 'clsx'
-import { ArrowUp, Check, Clock, Paperclip, Square, X, AlertCircle } from 'lucide-react'
+import { ArrowUp, Check, Clapperboard, Clock, Paperclip, Square, X, AlertCircle } from 'lucide-react'
 import { useT } from '@/i18n'
 import { useTypewriter } from './useTypewriter'
 import { IconButton } from '@/components/ui'
@@ -63,6 +63,9 @@ export interface ComposerProps {
   onRemovePicture: (id: string) => void
   onRemoveAttachment: (id: string) => void
   onAttachClick: () => void
+  /** Reel mode: the message makes a reel from the attached photos and clips. */
+  reelMode?: boolean
+  onToggleReel?: () => void
   attachDisabled: boolean
   running: boolean
   sendDisabled: boolean
@@ -153,6 +156,24 @@ export function Composer(p: ComposerProps) {
         >
           <Paperclip size={20} strokeWidth={1.75} aria-hidden />
         </button>
+        {p.onToggleReel && (
+          <button
+            type="button"
+            data-testid="chat-reel-toggle"
+            disabled={p.attachDisabled}
+            aria-pressed={p.reelMode ?? false}
+            aria-label={t('chat.reel.toggle')}
+            title={t('chat.reel.hint')}
+            onClick={p.onToggleReel}
+            className={clsx(
+              'inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-full px-2.5 text-label font-medium transition-colors active:scale-95 disabled:pointer-events-none disabled:opacity-30',
+              p.reelMode ? 'bg-white text-black' : 'text-ink-3 hover:bg-white/[0.06] hover:text-ink-0',
+            )}
+          >
+            <Clapperboard size={18} strokeWidth={1.75} aria-hidden />
+            <span className="hidden sm:inline">{t('chat.reel.toggle')}</span>
+          </button>
+        )}
         <textarea
           ref={setRef}
           data-testid="chat-input"
