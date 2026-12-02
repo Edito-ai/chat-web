@@ -265,6 +265,8 @@ export interface CreateChatJobInput {
   /** "reel" = a reel made from the person's own photos and clips (`mediaIds`, backend2 only). */
   kind?: 'reel'
   mediaIds?: string[]
+  /** The app guessed "a reel" (the message does not say it): the backend asks first when that is not clear. */
+  auto?: boolean
   /** The chat this message was typed in, when its last job is over and cannot take a follow-up (a plain reply, a failed or
    *  cancelled edit, clips): the backend starts the new job as that chat's next turn instead of a new chat. */
   chatId?: string

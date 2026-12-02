@@ -264,7 +264,7 @@ export const httpChatApi: ChatApi = {
         {
           projectId: input.projectId, videoIds: input.videoIds, prompt: input.prompt,
           ...(input.overlayIds?.length ? { overlayIds: input.overlayIds } : {}),
-          ...(input.kind === 'reel' ? { kind: 'reel', mediaIds: input.mediaIds ?? [] } : {}),
+          ...(input.kind === 'reel' ? { kind: 'reel', mediaIds: input.mediaIds ?? [], ...(input.auto ? { auto: true } : {}) } : {}),
           ...(input.chatId ? { chatId: input.chatId } : {}),
         },
         { signal },

@@ -232,6 +232,8 @@ async function attachPicture(file: File): Promise<void> {
 }
 
 const REEL_MAX_MEDIA = 24
+/** The message itself asks for a reel. */
+const REEL_WORD = /\breels?\b|\u0930\u0940\u0932/i
 
 function setReelPicture(id: string, patch: Partial<ChatPicture>): void {
   useChat.setState((s) => ({ reelPictures: s.reelPictures.map((p) => (p.id === id ? { ...p, ...patch } : p)) }))
@@ -624,7 +626,7 @@ export const useChat = create<ChatState>()(
 
       send: async (rawPrompt, whenBusy) => {
         // a message that asks for a reel and comes with a photo: the photo is part of the reel
-        if (!get().reelMode && !get().reelJob && get().pictures.length > 0 && /\breels?\b|\u0930\u0940\u0932/i.test(rawPrompt)) {
+        if (!get().reelMode && !get().reelJob && get().pictures.length > 0 && REEL_WORD.test(rawPrompt)) {
           set((s) => ({ reelMode: true, reelPictures: [...s.reelPictures, ...s.pictures], pictures: [] }))
         }
         const s0 = get()
@@ -730,7 +732,7 @@ export const useChat = create<ChatState>()(
             snap = await api.createJob({
               projectId, videoIds: s0.reelMode ? [] : attached.length > 0 ? attached : s0.videoIds, prompt,
               ...(overlayIds.length > 0 ? { overlayIds } : {}),
-              ...(s0.reelMode ? { kind: 'reel' as const, mediaIds: [...s0.reelPictures.flatMap((p) => (p.assetId ? [p.assetId] : [])), ...attached] } : {}),
+              ...(s0.reelMode ? { kind: 'reel' as const, auto: !REEL_WORD.test(prompt), mediaIds: [...s0.reelPictures.flatMap((p) => (p.assetId ? [p.assetId] : [])), ...attached] } : {}),
               // this chat's last job is over but takes no follow-up (a reply, a failed edit, clips): the new job is its next
               // turn, so the conversation stays one chat (a chat copied from another server cannot run anything here)
               ...(s0.jobId && !s0.remote ? { chatId: s0.jobId } : {}),
