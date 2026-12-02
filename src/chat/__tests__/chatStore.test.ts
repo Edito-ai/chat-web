@@ -595,3 +595,17 @@ describe('chat store: reel mode', () => {
     expect(useChat.getState().reelPictures).toHaveLength(0)
   })
 })
+
+describe('chat store: a follow-up in a reel chat', () => {
+  it('takes every new photo and clip into the same reel', async () => {
+    const api = fakeApi(async (id) => ({ ...complete(id), reel: true }))
+    setChatApi(api)
+    useChat.setState({ jobId: 'job-1', canFollowUp: true, projectId: 'proj-1' })
+    useChat.setState({ reelJob: true })
+    await useChat.getState().attach([new File(['x'], 'a.jpg', { type: 'image/jpeg' }), new File(['x'], 'b.jpg', { type: 'image/jpeg' }), file('c.mp4')])
+    await tick(0)
+    expect(useChat.getState().reelPictures).toHaveLength(2)
+    expect(await useChat.getState().send('add these too')).toBeNull()
+    expect(api.followUp).toHaveBeenCalledWith('job-1', 'add these too', undefined, ['remote-c.mp4'], ['pic-a.jpg', 'pic-b.jpg'])
+  })
+})

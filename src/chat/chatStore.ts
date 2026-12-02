@@ -84,6 +84,8 @@ interface ChatState {
   reelMode: boolean
   /** The photos of that reel (any number; videos ride in `attachments`). */
   reelPictures: ChatPicture[]
+  /** The open chat is a reel: photos attached to a follow-up all join it. */
+  reelJob: boolean
   setReelMode: (on: boolean) => void
   /** The job that is waiting for the answer about where a picture goes (the next message is that answer); null = none. */
   placementJobId: string | null
@@ -197,6 +199,7 @@ function absorb(snap: ChatJobSnapshot): void {
   useChat.setState((s) => ({
     jobId: snap.jobId,
     canFollowUp: snap.canFollowUp,
+    reelJob: snap.reel === true,
     remote: snap.remote ?? null,
     videoIds: snap.videoIds.length > 0 ? snap.videoIds : s.videoIds,
     projectId: snap.projectId ?? s.projectId,
@@ -388,7 +391,7 @@ export function openQuestion(messages: readonly ChatMessage[]): { jobId: string;
 }
 
 const EMPTY_CHAT = {
-  messages: [] as ChatMessage[], attachments: [] as ChatAttachment[], pictures: [] as ChatPicture[], reelMode: false, reelPictures: [] as ChatPicture[], placementJobId: null as string | null,
+  messages: [] as ChatMessage[], attachments: [] as ChatAttachment[], pictures: [] as ChatPicture[], reelMode: false, reelJob: false, reelPictures: [] as ChatPicture[], placementJobId: null as string | null,
   projectId: null, jobId: null,
   canFollowUp: false, remote: null as string | null, videoIds: [] as string[], actionError: null, pollLostJobId: null,
   queue: [] as QueuedMessage[],
@@ -407,6 +410,7 @@ export const useChat = create<ChatState>()(
       attachments: [],
       pictures: [],
       reelMode: false,
+      reelJob: false,
       reelPictures: [],
       setReelMode: (on) => {
         if (!on) for (const p of get().reelPictures) if (p.assetId) void deleteAsset(p.assetId)
@@ -501,7 +505,7 @@ export const useChat = create<ChatState>()(
           const snap = toSnapshot(wire)
           set({
             ...EMPTY_CHAT, messages, jobId: wire.id, projectId: wire.projectId ?? null, userId: currentUserId(),
-            canFollowUp: snap.canFollowUp, remote: snap.remote ?? null, videoIds: snap.videoIds,
+            canFollowUp: snap.canFollowUp, reelJob: snap.reel === true, remote: snap.remote ?? null, videoIds: snap.videoIds,
           })
           if (!isTerminal(snap.status)) void pollJob(wire.id)
         } catch (e) {
@@ -513,8 +517,8 @@ export const useChat = create<ChatState>()(
 
       attach: async (all0) => {
         let all = all0
-        if (get().reelMode) {
-          // reel mode: every photo is part of the reel; the clips go on as footage below
+        if (get().reelMode || get().reelJob) {
+          // reel mode (or a follow-up in a reel chat): every photo is part of the reel; the clips go on as footage below
           const photos = all.filter(looksLikePicture)
           if (photos.length > 0) await attachReelPictures(photos)
           all = all.filter((f) => !looksLikePicture(f))
@@ -704,7 +708,8 @@ export const useChat = create<ChatState>()(
           let snap: ChatJobSnapshot
           if (followUp && !s0.reelMode) {
             // the old call shapes stay as they were when nothing new is attached (a picture is the last argument)
-            if (overlayIds.length > 0) snap = await api.followUp(s0.jobId!, prompt, undefined, attached, overlayIds)
+            if (s0.reelJob && s0.reelPictures.length > 0) snap = await api.followUp(s0.jobId!, prompt, undefined, attached, s0.reelPictures.flatMap((p) => (p.assetId ? [p.assetId] : [])))
+            else if (overlayIds.length > 0) snap = await api.followUp(s0.jobId!, prompt, undefined, attached, overlayIds)
             else snap = await api.followUp(s0.jobId!, prompt, undefined, attached)
           } else {
             // Words only is fine: a conversation needs a home, not footage. Footage can come with a later message.

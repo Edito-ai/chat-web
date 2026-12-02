@@ -75,6 +75,7 @@ export function ChatScreen() {
   const attachments = useChat((s) => s.attachments)
   const pictures = useChat((s) => s.pictures)
   const reelMode = useChat((s) => s.reelMode)
+  const reelJob = useChat((s) => s.reelJob)
   const reelPictures = useChat((s) => s.reelPictures)
   const setReelMode = useChat((s) => s.setReelMode)
   const placementJobId = useChat((s) => s.placementJobId)
@@ -494,7 +495,7 @@ export function ChatScreen() {
               hints={hints}
               attachments={attachments}
               onRemoveAttachment={removeAttachment}
-              pictures={reelMode ? reelPictures : pictures}
+              pictures={reelMode || reelJob ? reelPictures : pictures}
               reelMode={reelMode}
               onToggleReel={() => (requireAuth() ? setReelMode(!reelMode) : undefined)}
               onRemovePicture={removePicture}

@@ -220,6 +220,8 @@ export interface ChatJobSnapshot {
   videoIds: string[]
   /** A follow-up may be sent now. */
   canFollowUp: boolean
+  /** The chat is a reel: a follow-up takes any number of photos and clips. */
+  reel?: boolean
   /** Made on the other server (`prod` / `dev`) with this account: shown read only, it cannot be continued here. */
   remote?: string | null
   /** `chat` = a plain reply (no video), `graphics` = built without footage; anything else is an edit. */
