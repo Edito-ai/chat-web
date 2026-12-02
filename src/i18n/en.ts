@@ -129,6 +129,7 @@ export const en = {
   'chat.fb.why': 'What was wrong?',
   'chat.fb.note': 'Tell us more (optional)',
   'chat.fb.send': 'Send',
+  'chat.fb.failed': 'Could not save. Try again.',
   'chat.fb.thanks': 'Thanks, this helps us improve.',
   'chat.fb.tag.length': 'Length',
   'chat.fb.tag.captions': 'Captions',

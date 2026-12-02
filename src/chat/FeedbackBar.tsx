@@ -18,20 +18,27 @@ export function FeedbackBar({ msg }: { msg: ChatAssistantMessage }) {
   const [reason, setReason] = useState(msg.feedback?.reason ?? '')
   const [sent, setSent] = useState(Boolean(msg.feedback?.reason || msg.feedback?.tags?.length))
 
-  const save = (r: 'up' | 'down' | null, why = '', tg: string[] = []) => {
-    void sendFeedback(msg.jobId, msg.turn, r, why, tg).catch(() => undefined)
+  const [failed, setFailed] = useState(false)
+  // A rating that did not reach the server must not look saved: go back to what was kept and say so.
+  const save = (r: 'up' | 'down' | null, why = '', tg: string[] = [], back?: () => void) => {
+    setFailed(false)
+    sendFeedback(msg.jobId, msg.turn, r, why, tg).catch(() => {
+      setFailed(true)
+      back?.()
+    })
   }
   const tap = (r: 'up' | 'down') => {
+    const was = rating
     if (rating === r) {
-      setRating(null); setOpen(false); setSent(false); save(null)
+      setRating(null); setOpen(false); setSent(false); save(null, '', [], () => setRating(was))
       return
     }
     setRating(r); setSent(false)
     setOpen(r === 'down')
-    save(r)
+    save(r, '', [], () => { setRating(was); setOpen(false) })
   }
   const submit = () => {
-    save('down', reason, tags)
+    save('down', reason, tags, () => { setSent(false); setOpen(true) })
     setOpen(false); setSent(true)
   }
   const btn = (on: boolean) =>
@@ -48,7 +55,8 @@ export function FeedbackBar({ msg }: { msg: ChatAssistantMessage }) {
         <button type="button" data-testid="chat-fb-down" aria-pressed={rating === 'down'} onClick={() => tap('down')} className={btn(rating === 'down')}>
           <ThumbsDown size={13} aria-hidden /> {t('chat.fb.down')}
         </button>
-        {sent && rating && <span className="text-label text-ink-3">{t('chat.fb.thanks')}</span>}
+        {failed && <span role="alert" data-testid="chat-fb-failed" className="text-label text-warning">{t('chat.fb.failed')}</span>}
+        {sent && rating && !failed && <span className="text-label text-ink-3">{t('chat.fb.thanks')}</span>}
       </div>
       {open && rating === 'down' && (
         <div className="max-w-md space-y-2 rounded-2xl border border-white/10 bg-white/[0.03] p-3" data-testid="chat-fb-why">

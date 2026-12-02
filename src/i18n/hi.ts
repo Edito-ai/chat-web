@@ -130,6 +130,7 @@ export const hi: Record<MessageKey, string> = {
   'chat.fb.why': 'क्या गड़बड़ थी?',
   'chat.fb.note': 'थोड़ा और बताएँ (वैकल्पिक)',
   'chat.fb.send': 'भेजें',
+  'chat.fb.failed': 'सेव नहीं हो पाया। फिर कोशिश करें।',
   'chat.fb.thanks': 'धन्यवाद, इससे हमें सुधार करने में मदद मिलती है।',
   'chat.fb.tag.length': 'लंबाई',
   'chat.fb.tag.captions': 'कैप्शन',
