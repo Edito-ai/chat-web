@@ -133,7 +133,7 @@ export function Composer(p: ComposerProps) {
             >
               <span className="min-w-0 max-w-[16rem] truncate text-ink-1">{pic.name}</span>
               <span className="shrink-0 text-caption text-ink-3">
-                {pic.state === 'uploading' ? t('chat.picture.uploading') : pic.state === 'failed' ? t('chat.picture.failed') : t('chat.picture.label')}
+                {pic.state === 'uploading' ? t('chat.picture.uploading') : pic.state === 'failed' ? (pic.error ? `${t('chat.picture.failed')} (${pic.error})` : t('chat.picture.failed')) : t('chat.picture.label')}
               </span>
               <IconButton icon={X} size="sm" aria-label={t('chat.remove', { name: pic.name })} onClick={() => p.onRemovePicture(pic.id)} className="h-6 w-6" />
             </li>
