@@ -6,7 +6,7 @@ import { useHelp } from '../helpStore'
 import { HelpDialog } from './HelpDialog'
 
 /**
- * Always-visible "Help & feedback" button (top-right of the chat; only the icon on phones, where the header has no room) and the one Help dialog it opens.
+ * Always-visible "Help & feedback" button (a white circle in the bottom-right corner of the chat; the label is the tooltip) and the one Help dialog it opens.
  * White pill on the dark UI so it is the first thing the eye finds; works with the mobile drawer closed
  * and for signed-out visitors alike.
  */
@@ -21,10 +21,11 @@ export function HelpLauncher() {
         type="button"
         data-testid="help-launcher"
         onClick={() => show('faq')}
-        className="fixed right-5 top-2.5 z-30 flex h-11 items-center gap-2.5 rounded-full bg-white pl-4 pr-5 text-body font-semibold text-black shadow-lift ring-1 ring-black/10 transition-transform hover:scale-[1.04] active:scale-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white max-md:right-3 max-md:top-2 max-md:h-10 max-md:w-10 max-md:justify-center max-md:p-0"
+        className="fixed bottom-5 right-5 z-30 grid h-11 w-11 place-items-center rounded-full bg-white text-black shadow-lift ring-1 ring-black/10 transition-transform hover:scale-[1.06] active:scale-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white max-md:bottom-4 max-md:right-4"
+        aria-label={t('acct.help.launch')}
+        title={t('acct.help.launch')}
       >
-        <LifeBuoy size={18} aria-hidden />
-        <span className="max-md:sr-only">{t('acct.help.launch')}</span>
+        <LifeBuoy size={20} aria-hidden />
       </button>
       {open ? (
         <HelpDialog key={`${open.tab}:${open.prefill?.subject ?? ''}`} initialTab={open.tab} prefill={open.prefill} onClose={hide} returnFocusTo='[data-testid="help-launcher"]' />
