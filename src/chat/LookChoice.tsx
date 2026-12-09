@@ -91,13 +91,13 @@ export function LookChoice({ msg }: { msg: ChatAssistantMessage }) {
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={o.imageUrl} alt={`${o.label}: ${o.desc}`} className="aspect-[9/16] w-full object-cover" loading="eager" />
                   {o.best && (
-                    <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-1 rounded-full bg-accent px-2 py-0.5 text-caption font-semibold text-white shadow">
+                    <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-1 rounded-full bg-accent px-2 py-0.5 text-caption font-semibold text-surface-0 shadow">
                       <Sparkles size={10} aria-hidden />
                       {t('chat.look.best')}
                     </span>
                   )}
                   {on && (
-                    <span className="absolute right-1.5 top-1.5 grid h-5 w-5 place-items-center rounded-full bg-accent text-white">
+                    <span className="absolute right-1.5 top-1.5 grid h-5 w-5 place-items-center rounded-full bg-accent text-surface-0">
                       <Check size={12} aria-hidden />
                     </span>
                   )}
@@ -138,7 +138,7 @@ export function LookChoice({ msg }: { msg: ChatAssistantMessage }) {
           type="submit"
           data-testid="chat-look-link-use"
           disabled={locked || !looksLikeLink(url)}
-          className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-accent px-4 text-label font-medium text-white transition-opacity disabled:opacity-40"
+          className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-accent px-4 text-label font-medium text-surface-0 transition-opacity disabled:opacity-40"
         >
           {busy === 'link' && <Loader2 size={14} className="animate-spin" aria-hidden />}
           {t('chat.look.linkUse')}

@@ -103,7 +103,7 @@ export function QuestionCard({ msg }: { msg: ChatAssistantMessage }) {
                     <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                       <span className="text-label font-medium text-ink-0">{o.label}</span>
                       {o.recommended && (
-                        <span data-testid={`chat-question-recommended-${o.id}`} className="inline-flex items-center gap-1 rounded-full bg-accent px-2 py-0.5 text-caption font-semibold text-white">
+                        <span data-testid={`chat-question-recommended-${o.id}`} className="inline-flex items-center gap-1 rounded-full bg-accent px-2 py-0.5 text-caption font-semibold text-surface-0">
                           <Sparkles size={10} aria-hidden />
                           {t('chat.question.recommended')}
                         </span>
@@ -113,7 +113,7 @@ export function QuestionCard({ msg }: { msg: ChatAssistantMessage }) {
                   </span>
                   {mine && <Loader2 size={15} className="mr-3 shrink-0 animate-spin text-ink-2" aria-hidden />}
                   {q.multi && (
-                    <span aria-hidden className={clsx('mr-3 grid h-5 w-5 shrink-0 place-items-center rounded-md border', on ? 'border-accent bg-accent text-white' : 'border-white/30')}>
+                    <span aria-hidden className={clsx('mr-3 grid h-5 w-5 shrink-0 place-items-center rounded-md border', on ? 'border-accent bg-accent text-surface-0' : 'border-white/30')}>
                       {on && <Check size={13} />}
                     </span>
                   )}
@@ -130,7 +130,7 @@ export function QuestionCard({ msg }: { msg: ChatAssistantMessage }) {
           data-testid="chat-question-confirm"
           disabled={busy || checked.length === 0}
           onClick={() => void submit('confirm', { optionIds: q.options.map((o) => o.id).filter((id) => checked.includes(id)) })}
-          className="mt-3 inline-flex h-10 items-center gap-2 rounded-full bg-accent px-4 text-label font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-40"
+          className="mt-3 inline-flex h-10 items-center gap-2 rounded-full bg-accent px-4 text-label font-semibold text-surface-0 transition-opacity hover:opacity-90 disabled:opacity-40"
         >
           {sending === 'confirm' ? <Loader2 size={15} className="animate-spin" aria-hidden /> : <Check size={15} aria-hidden />}
           {t('chat.question.confirm')}
@@ -154,7 +154,7 @@ export function QuestionCard({ msg }: { msg: ChatAssistantMessage }) {
             type="submit"
             data-testid="chat-question-text-send"
             disabled={busy || !text.trim()}
-            className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-accent px-4 text-label font-medium text-white transition-opacity disabled:opacity-40"
+            className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-accent px-4 text-label font-medium text-surface-0 transition-opacity disabled:opacity-40"
           >
             {sending === 'text' && <Loader2 size={14} className="animate-spin" aria-hidden />}
             {t('chat.question.send')}
@@ -182,7 +182,7 @@ export function QuestionCard({ msg }: { msg: ChatAssistantMessage }) {
             type="submit"
             data-testid="chat-question-link-send"
             disabled={busy || !looksLikeLink(link)}
-            className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-accent px-4 text-label font-medium text-white transition-opacity disabled:opacity-40"
+            className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-accent px-4 text-label font-medium text-surface-0 transition-opacity disabled:opacity-40"
           >
             {sending === 'link' && <Loader2 size={14} className="animate-spin" aria-hidden />}
             {t('chat.question.linkUse')}

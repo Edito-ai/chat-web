@@ -6,3 +6,7 @@ coverage
 .next
 next-env.d.ts
 *.tsbuildinfo
+
+# local env notes
+prod-env.txt
+dev-env.txt
