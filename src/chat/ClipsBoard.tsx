@@ -99,7 +99,7 @@ function ClipCard({ jobId, clip, rank, sourceSec }: { jobId: string; clip: ClipI
           <span
             className={clsx(
               'absolute right-2 top-2 rounded-full px-2 py-0.5 font-mono text-caption tabular-nums',
-              clip.score >= 70 ? 'bg-accent text-white' : 'bg-black/70 text-white',
+              clip.score >= 70 ? 'bg-accent text-surface-0' : 'bg-black/70 text-white',
             )}
           >
             {t('chat.clips.score', { n: clip.score })}

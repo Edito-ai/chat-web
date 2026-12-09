@@ -64,7 +64,7 @@ export function FramesReview({ msg }: { msg: ChatAssistantMessage }) {
         data-testid="chat-frames-render"
         onClick={approve}
         disabled={sent}
-        className="mt-3 inline-flex h-10 items-center gap-2 rounded-full bg-accent px-4 text-label font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-60"
+        className="mt-3 inline-flex h-10 items-center gap-2 rounded-full bg-accent px-4 text-label font-semibold text-surface-0 transition-opacity hover:opacity-90 disabled:opacity-60"
       >
         {sent ? <Loader2 size={15} className="animate-spin" aria-hidden /> : <Check size={15} aria-hidden />}
         {sent ? t('chat.frames.rendering') : t('chat.frames.render')}
