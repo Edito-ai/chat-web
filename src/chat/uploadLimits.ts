@@ -14,8 +14,8 @@ export class SoftwareNeededError extends Error {}
 
 export const tooBigText = (windows: boolean = isWindowsComputer()): string =>
   windows
-    ? 'Videos over 500 MB need the Broll software. Download it, or choose smaller videos.'
-    : 'Videos over 500 MB need the Broll software, which is for Windows. Use a Windows PC, or choose smaller videos.'
+    ? 'Videos over 500 MB need the Broll AI software. Download it, or choose smaller videos.'
+    : 'Videos over 500 MB need the Broll AI software, which is for Windows. Use a Windows PC, or choose smaller videos.'
 
 /**
  * Why these new videos cannot join the ones already attached, as an error with a sentence for the person; null when they can.

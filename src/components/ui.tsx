@@ -59,12 +59,12 @@ export function Button({ variant = 'secondary', icon: Icon, className, children,
   )
 }
 
-/** The Broll mark is white on transparency, so it is a CSS mask filled with currentColor (or any background class). */
+/** The Broll AI mark is white on transparency, so it is a CSS mask filled with currentColor (or any background class). */
 export function LogoMark({ size = 28, className = 'bg-current' }: { size?: number; className?: string }) {
   return (
     <span
       role="img"
-      aria-label="Broll"
+      aria-label="Broll AI"
       className={`inline-block shrink-0 ${className}`}
       style={{
         width: size,
@@ -82,24 +82,17 @@ export function LogoMark({ size = 28, className = 'bg-current' }: { size?: numbe
   )
 }
 
-/** The BROLL wordmark (white on transparency, 720x206), drawn as a mask so it takes the current text colour. */
 export function Wordmark({ height = 16 }: { height?: number }) {
   return (
     <span
       role="img"
-      aria-label="Broll"
+      aria-label="Broll AI"
       className="inline-block shrink-0 bg-current"
       style={{
         height,
-        width: Math.round((height * 720) / 206),
-        maskImage: 'url(/brand/wordmark.png)',
-        WebkitMaskImage: 'url(/brand/wordmark.png)',
-        maskSize: 'contain',
-        WebkitMaskSize: 'contain',
-        maskRepeat: 'no-repeat',
-        WebkitMaskRepeat: 'no-repeat',
-        maskPosition: 'left center',
-        WebkitMaskPosition: 'left center',
+        width: Math.round((height * 570) / 127),
+        mask: 'url(/brand/broll-ai-wordmark.png) center / contain no-repeat',
+        WebkitMask: 'url(/brand/broll-ai-wordmark.png) center / contain no-repeat',
       }}
     />
   )
