@@ -98,11 +98,27 @@ export function Wordmark({ height = 16 }: { height?: number }) {
   )
 }
 
-/** Header logo: the wordmark. `size` is the old mark size, so call sites keep their meaning (about 55% as tall). */
+/** The app icon (the rounded gradient B): the one logo picture, the same on every screen. */
+export function AppIcon({ size = 28, className }: { size?: number; className?: string }) {
+  return (
+    <img
+      src="/brand/app-icon.png"
+      alt="Broll AI"
+      width={size}
+      height={size}
+      draggable={false}
+      className={clsx('shrink-0 select-none', className)}
+      style={{ width: size, height: size, borderRadius: Math.round(size * 0.24) }}
+    />
+  )
+}
+
+/** THE logo, the same as the desktop app's: icon and wordmark side by side. `size` is the icon's height. */
 export function Logo({ size = 28 }: { size?: number }) {
   return (
-    <div className="flex items-center text-ink-0">
-      <Wordmark height={Math.max(12, Math.round(size * 0.55))} />
+    <div className="flex items-center text-ink-0" style={{ gap: Math.round(size * 0.4) }}>
+      <AppIcon size={size} />
+      <Wordmark height={Math.max(11, Math.round(size * 0.5))} />
     </div>
   )
 }

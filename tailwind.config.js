@@ -8,6 +8,7 @@ module.exports = {
         surface: { 0: '#000000', 1: '#0A0A0A', 2: '#111111', 3: '#181818', 4: '#222222' },
         ink: { 0: '#F6F6F4', 1: '#C9C9CE', 2: '#9B9BA3', 3: '#8E8E97', 4: '#80808A', disabled: '#4C4C54' },
         line: { DEFAULT: 'rgb(255 255 255 / 0.07)', strong: 'rgb(255 255 255 / 0.14)' },
+        brand: { DEFAULT: '#B5162A', deep: '#7D0F1D' },
         danger: { DEFAULT: '#E0565C', soft: 'rgb(224 86 92 / 0.12)' },
         warning: { DEFAULT: '#D8A64B', soft: 'rgb(216 166 75 / 0.12)' },
         accent: { DEFAULT: '#FFFFFF', soft: 'rgb(255 255 255 / 0.08)', line: 'rgb(255 255 255 / 0.26)' },
@@ -33,6 +34,12 @@ module.exports = {
         ring: 'inset 0 0 0 1px rgb(255 255 255 / 0.12)',
         lift: '0 1px 0 rgb(255 255 255 / 0.04) inset, 0 12px 32px -12px rgb(0 0 0 / 0.7)',
         composer: '0 1px 0 rgb(255 255 255 / 0.05) inset, 0 20px 50px -20px rgb(0 0 0 / 0.9)',
+        // The sidebar's billing card: the one highlighted thing in the rail (a soft white halo).
+        glow: '0 0 22px -6px rgb(255 255 255 / 0.28), 0 0 0 1px rgb(255 255 255 / 0.04)',
+      },
+      backgroundImage: {
+        // Its 1px gradient border (drawn as the padding of a wrapper).
+        'billing-edge': 'linear-gradient(160deg, rgb(255 255 255 / 0.45), rgb(255 255 255 / 0.08) 45%, rgb(255 255 255 / 0.22))',
       },
       keyframes: {
         rise: { from: { opacity: '0', transform: 'translateY(6px)' }, to: { opacity: '1', transform: 'none' } },

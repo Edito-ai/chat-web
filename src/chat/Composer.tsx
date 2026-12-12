@@ -104,7 +104,7 @@ export function Composer(p: ComposerProps) {
   const canSend = !p.sendDisabled && (p.text.trim().length > 0 || p.attachments.length > 0 || p.pictures.length > 0)
   const typedWhileRunning = p.running && p.text.trim().length > 0
   return (
-    <div data-tour="composer" className="rounded-[1.75rem] border border-white/10 bg-surface-1 shadow-[0_24px_60px_-24px_rgb(0_0_0/1)] hover:border-white/20 transition-[border-color,box-shadow] duration-200 focus-within:border-white/30 focus-within:shadow-[0_0_0_4px_rgb(255_255_255/0.06),0_20px_50px_-20px_rgb(0_0_0/0.9)]">
+    <div data-tour="composer" className="rounded-[1.75rem] border border-white/15 bg-surface-1/75 shadow-composer transition-[border-color,box-shadow] duration-200 focus-within:border-accent-line focus-within:shadow-[0_0_0_4px_rgb(255_158_140/0.10),0_20px_50px_-20px_rgb(0_0_0/0.9)]">
       {(p.queued?.length ?? 0) > 0 && (
         <ul data-testid="chat-queue" aria-label={t('chat.queued')} className="flex flex-col gap-1.5 px-3 pt-3">
           {p.queued!.map((q) => (

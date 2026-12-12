@@ -15,6 +15,9 @@ import { activeAssistant, lastCompleted } from './chatState'
 import { Bubble } from './Messages'
 import { ArtifactPanel } from './ArtifactPanel'
 import { ShowcaseFan } from './ShowcaseFan'
+import { SHOWCASE } from './showcaseClips'
+import { BillingCard } from './BillingCard'
+import { SupportMenuHost } from '@/account/components/SupportMenu'
 import { useArtifactPanel } from './artifactStore'
 import { listArtifacts, opensByItself } from './artifacts'
 import { Composer } from './Composer'
@@ -51,8 +54,6 @@ const EXAMPLES = [1, 2, 3, 4] as const
  * watch what it is doing, get the video back with a player and Download, then send follow-ups. No timeline.
  */
 /** Three one-click starting points on the empty screen: each fills the box with a prompt, the person can still change it. */
-/** Clips that play in the fan on the empty screen: put five vertical videos in public/showcase (1.mp4 ... 5.mp4). */
-const SHOWCASE = ['/showcase/1.mp4', '/showcase/2.mp4', '/showcase/3.mp4', '/showcase/4.mp4', '/showcase/5.mp4']
 
 const STARTERS = [
   { id: '1', Icon: Clapperboard },
@@ -301,7 +302,7 @@ export function ChatScreen() {
     <div
       data-testid="chat-screen"
       data-calm={messages.length > 0}
-      className="app-shell relative flex h-full w-full overflow-hidden text-ink-1"
+      className="app-shell relative flex h-full w-full flex-col overflow-hidden text-ink-1"
       onDragOver={(e) => {
         e.preventDefault()
         setDragging(true)
@@ -311,8 +312,13 @@ export function ChatScreen() {
       }}
       onDrop={onDrop}
     >
+      {/* The desktop app's top bar (logo only here: the editor switch and window buttons belong to the app window). */}
+      <div className="hidden h-11 shrink-0 items-center border-b border-line bg-surface-0 px-3 md:flex">
+        <Logo size={24} />
+      </div>
+      <div className="flex min-h-0 flex-1">
       {/* Desktop rail */}
-      <aside className={clsx('hidden w-[17.5rem] shrink-0 border-r border-white/[0.06] bg-[#050505] md:block', railHidden && 'md:hidden')}>
+      <aside className={clsx('hidden w-[17.5rem] shrink-0 border-r border-white/[0.08] md:block', railHidden && 'md:hidden')}>
         {renderSidebar(false)}
       </aside>
 
@@ -348,7 +354,7 @@ export function ChatScreen() {
       <div className="flex min-w-0 flex-1 flex-col">
         <NeedPlanNotice show={needCredit} />
 
-        <header className="flex h-14 shrink-0 items-center gap-1 border-b border-white/[0.06] px-3 sm:gap-2 sm:px-5">
+        <header className="flex h-14 shrink-0 items-center gap-1 px-3 sm:gap-2 sm:px-4">
           <IconButton
             data-testid="chat-menu"
             icon={Menu}
@@ -365,9 +371,11 @@ export function ChatScreen() {
               className="hidden md:inline-flex"
             />
           )}
-          <div className={clsx('hidden', railHidden && 'md:block')}>
-            <Logo />
-          </div>
+          {railHidden && signedIn && (
+            <span className="hidden md:inline-flex">
+              <BillingCard compact />
+            </span>
+          )}
           <span className="md:hidden">
             <Logo size={24} />
           </span>
@@ -410,7 +418,7 @@ export function ChatScreen() {
 
         {!library && !empty && (
           <div ref={logRef} onScroll={onLogScroll} className="scroll-thin min-h-0 flex-1 overflow-y-auto">
-            <div className="mx-auto min-h-full w-full max-w-4xl px-4 py-6 sm:px-6">
+            <div className="mx-auto min-h-full w-full max-w-3xl px-4 py-4">
               <ol data-testid="chat-log" role="log" aria-label={t('chat.log.aria')} className="space-y-6 pb-4">
                 {messages.map((m, i) => (
                   <Bubble
@@ -435,12 +443,12 @@ export function ChatScreen() {
           data-centered={empty}
           className={clsx(
             'px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2 sm:px-4',
-            library ? 'hidden' : empty ? 'scroll-thin flex min-h-0 flex-1 flex-col overflow-y-auto md:pb-[14vh] [@media(max-height:739px)]:!pb-2' : 'shrink-0',
+            library ? 'hidden' : empty ? 'scroll-thin flex min-h-0 flex-1 flex-col overflow-y-auto md:pb-[5vh] [@media(max-height:739px)]:!pb-2' : 'shrink-0',
           )}
         >
-          <div className={clsx('mx-auto w-full max-w-4xl space-y-2', empty && 'my-auto')}>
+          <div className={clsx('mx-auto w-full max-w-3xl space-y-2', empty && 'my-auto')}>
             {empty && (
-              <div className="animate-rise pb-4 text-center sm:pb-8">
+              <div className="animate-rise pb-4 text-center sm:pb-6">
                 <h2 className="bg-gradient-to-b from-white to-white/60 bg-clip-text font-display text-[clamp(1.6rem,4vw,2.6rem)] font-semibold leading-tight tracking-tight text-transparent">
                   {t(greetKey())}
                   {user?.name ? `, ${user.name.trim().split(/\s+/)[0]}` : ''}
@@ -479,7 +487,7 @@ export function ChatScreen() {
               }}
             />
             {remote && !running && (
-              <p className="mx-auto mb-2 max-w-6xl rounded-lg border border-white/10 px-3 py-2 text-xs opacity-80" role="note">
+              <p className="mx-auto mb-2 max-w-3xl rounded-lg border border-white/10 px-3 py-2 text-xs opacity-80" role="note">
                 {t('chat.remote', { server: remote })}
               </p>
             )}
@@ -547,12 +555,14 @@ export function ChatScreen() {
       </div>
 
       <ArtifactPanel artifacts={artifacts} />
+      </div>
 
       {/* Signed-in users get the dialogs from the profile menu. */}
       {!user && <AccountDialogs />}
 
       {stuck.show && active ? <StuckNudge message={active} onDismiss={stuck.dismiss} /> : null}
       <HelpLauncher />
+      <SupportMenuHost />
       <ProductTour />
       <PluginAnnouncement />
 

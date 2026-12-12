@@ -129,7 +129,7 @@ export function LiveActivity({ msg }: { msg: ChatAssistantMessage }) {
     <section
       data-testid="chat-progress"
       aria-label={t('chat.activity.title')}
-      className="relative w-full max-w-3xl rounded-2xl rounded-tl-md border border-white/15 bg-surface-2/85 p-4 shadow-lift backdrop-blur-md"
+      className="relative w-full max-w-lg rounded-2xl rounded-tl-md border border-white/15 bg-surface-2/85 p-4 shadow-lift backdrop-blur-md"
     >
       <span aria-hidden className="absolute -left-[7px] top-5 h-3.5 w-3.5 rotate-45 border-b border-l border-white/15 bg-surface-2" />
       {WORKING_SCENE_ENABLED ? (
@@ -222,7 +222,7 @@ export function ActivitySummary({ msg }: { msg: ChatAssistantMessage }) {
     </>
   )
   return (
-    <div data-testid={TID.summary} className="w-full max-w-3xl">
+    <div data-testid={TID.summary} className="w-full max-w-lg">
       {hasSteps ? (
         <button
           type="button"

@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { AlertTriangle, Pencil, RotateCcw } from 'lucide-react'
 import { useT } from '@/i18n'
 import { FolderOpen, Sparkles, Upload } from 'lucide-react'
-import { InlineError, LogoMark } from '@/components/ui'
+import { AppIcon, InlineError } from '@/components/ui'
 import { ORB_ENABLED } from '@/lib/features'
 import { isDevMode, isHumanText } from '@/lib/friendlyError'
 import { Presence } from './Presence'
@@ -27,7 +27,7 @@ function ErrorCard({ msg }: { msg: ChatAssistantMessage }) {
   const dev = isDevMode()
   const detail = raw && (dev || isHumanText(raw)) ? raw : undefined
   return (
-    <div role="alert" className="w-full max-w-3xl">
+    <div role="alert" className="w-full max-w-lg">
       <p className="flex items-center gap-2 text-prose font-medium text-ink-0"><AlertTriangle size={15} className="shrink-0 text-danger" aria-hidden />{t('chat.error.title')}</p>
       {detail && <p className={dev && !isHumanText(detail) ? 'mt-1.5 break-words font-mono text-label text-danger' : 'mt-1.5 break-words text-label text-ink-2'}>{detail}</p>}
       <p className="mt-2 text-label text-ink-3">{t('chat.error.next')}</p>
@@ -63,7 +63,7 @@ const CHIP_ICON = { upload: Upload, library: FolderOpen, send: Sparkles } as con
 function ChatReply({ msg, chips, onSuggest }: { msg: ChatAssistantMessage; chips: boolean; onSuggest?: (s: ChatSuggestion) => void }) {
   const blocks = replyBlocks(msg.reply)
   return (
-    <div data-testid="chat-reply" className="max-w-3xl space-y-3">
+    <div data-testid="chat-reply" className="max-w-lg space-y-3">
       <div className="space-y-2.5">
         {blocks.map((b, i) =>
           b.type === 'ul' ? (
@@ -185,7 +185,7 @@ function AssistantBody({ msg, artifact, chips, onSuggest, onRetry }: {
   }
   if (lostJobId === msg.jobId) {
     return (
-      <div className="w-full max-w-3xl space-y-1 rounded-2xl border border-warning/25 bg-warning-soft p-4">
+      <div className="w-full max-w-lg space-y-1 rounded-2xl border border-warning/25 bg-warning-soft p-4">
         <p className="text-body text-ink-0">{t('chat.lost')}</p>
         <InlineError error={actionError} onRetry={retryPolling} />
       </div>
@@ -283,7 +283,7 @@ function UserBubble({ msg, onEdit }: { msg: ChatMessage & { role: 'user' }; onEd
           <Pencil size={14} aria-hidden />
         </button>
       )}
-      <div className="max-w-[min(88%,48rem)] space-y-1.5 rounded-2xl rounded-br-md bg-white/[0.07] px-4 py-2.5 ring-1 ring-white/10">
+      <div className="max-w-[min(88%,34rem)] space-y-1.5 rounded-2xl rounded-br-md bg-white/[0.07] px-4 py-2.5 ring-1 ring-white/10">
         <span className="sr-only">{t('chat.you')}: </span>
         {msg.attachments.length > 0 && (
           <p className="break-words font-mono text-caption text-ink-3">{msg.attachments.join(', ')}</p>
@@ -311,7 +311,7 @@ export function Bubble({ msg, artifact, chips = false, onSuggest, onEdit, onRetr
           <Presence active={msg.status === 'queued' || msg.status === 'running'} idle={chips} />
         ) : (
           <span aria-hidden className="grid h-[52px] w-[52px] place-items-center rounded-xl border border-white/[0.12] bg-white/[0.06]">
-            <LogoMark size={16} />
+            <AppIcon size={30} />
           </span>
         )}
       </div>

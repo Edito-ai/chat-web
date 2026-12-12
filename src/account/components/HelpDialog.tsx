@@ -1,9 +1,10 @@
 'use client'
 
 import clsx from 'clsx'
-import { Bug, CalendarClock, Lightbulb, Search } from 'lucide-react'
+import { Bug, CalendarClock, ExternalLink, Lightbulb, Search } from 'lucide-react'
 import { useId, useMemo, useState, type FormEvent } from 'react'
 import { useT, type MessageKey } from '@/i18n'
+import { FAQ_URL } from '@/lib/links'
 import { userMessage } from '@/lib/friendlyError'
 import { Button, InlineError } from '@/components/ui'
 import { Dialog } from '@/components/Dialog'
@@ -13,20 +14,11 @@ import type { HelpPrefill } from '../helpStore'
 import { browserTimezone, buildTicket, isFutureSlot, type FeedbackKind } from '../lib/ticketPayload'
 import { TICKET_SEVERITIES, type TicketCategory, type TicketSeverity } from '../types'
 
-const FAQ = ['export', 'ai', 'billing', 'data'] as const
 const BUG_CATEGORIES: TicketCategory[] = ['bug', 'ai_quality', 'export', 'performance', 'billing', 'account', 'other']
 const FIELD = 'w-full rounded-lg bg-black/30 px-2.5 text-body text-ink-0 outline-none ring-1 ring-line placeholder:text-ink-4 focus:ring-line-strong'
 
 function Faq({ onPick }: { onPick: (tab: HelpTab) => void }) {
   const { t } = useT()
-  const [query, setQuery] = useState('')
-  const entries = useMemo(() => {
-    const needle = query.trim().toLowerCase()
-    return FAQ.map((id) => ({ id, q: t(`acct.faq.${id}.q` as MessageKey), a: t(`acct.faq.${id}.a` as MessageKey) })).filter(
-      (f) => !needle || f.q.toLowerCase().includes(needle) || f.a.toLowerCase().includes(needle),
-    )
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query, t('acct.faq.export.q')])
   const actions = [
     { id: 'bug', Icon: Bug, title: t('acct.help.tabBug'), sub: t('acct.help.cardBug') },
     { id: 'feature', Icon: Lightbulb, title: t('acct.help.tabFeature'), sub: t('acct.help.cardFeature') },
@@ -49,35 +41,17 @@ function Faq({ onPick }: { onPick: (tab: HelpTab) => void }) {
           </button>
         ))}
       </div>
-      <label className="flex items-center gap-2 rounded-lg bg-black/30 px-2.5 ring-1 ring-line focus-within:ring-line-strong">
-        <Search size={13} aria-hidden className="text-ink-3" />
-        <input
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder={t('acct.faq.search')}
-          aria-label={t('acct.faq.search')}
-          className="h-9 w-full bg-transparent text-body text-ink-0 outline-none placeholder:text-ink-4"
-        />
-      </label>
-      {entries.length === 0 ? (
-        <p className="text-label text-ink-3">{t('acct.faq.empty')}</p>
-      ) : (
-        <div className="space-y-1.5">
-          {entries.map((f) => (
-            <details key={f.id} className="rounded-lg border border-line bg-black/20 px-3 py-2">
-              <summary className="min-h-[24px] cursor-pointer text-label font-medium text-ink-0">{f.q}</summary>
-              <p className="mt-2 text-label leading-relaxed text-ink-2">{f.a}</p>
-            </details>
-          ))}
-        </div>
-      )}
+      <p className="text-label text-ink-3">{t('acct.faq.intro')}</p>
+      <a href={FAQ_URL} target="_blank" rel="noopener noreferrer" className="inline-flex h-9 items-center gap-2 rounded-full border border-white/15 bg-white/[0.05] px-4 text-label font-semibold text-ink-0 hover:bg-white/[0.09]">
+        <ExternalLink size={14} aria-hidden />
+        {t('acct.faq.open')}
+      </a>
     </div>
   )
 }
 
 /** One form for the three ways to reach us; `kind` decides the fields and the wording. All become support tickets. */
-function FeedbackForm({ kind, prefill }: { kind: FeedbackKind; prefill?: HelpPrefill }) {
+export function FeedbackForm({ kind, prefill }: { kind: FeedbackKind; prefill?: HelpPrefill }) {
   const { t } = useT()
   const ids = { cat: useId(), sev: useId(), sub: useId(), msg: useId(), when: useId(), contact: useId() }
   const [category, setCategory] = useState<TicketCategory>('bug')

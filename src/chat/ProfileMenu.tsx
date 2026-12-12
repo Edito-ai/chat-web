@@ -12,6 +12,7 @@ import { useAuth } from '@/auth/authStore'
 import { displayName, initialOf, type ProfileUser } from './profile'
 import { DeleteAccountDialog } from './DeleteAccountDialog'
 import { isInsideTour, useTour, useTourWants } from '@/tour/tourStore'
+import { hasSeenTour } from '@/tour/persistence'
 
 const ITEM =
   'flex min-h-[36px] w-full items-center gap-2.5 rounded-lg px-3 text-left text-body text-ink-1 transition-colors hover:bg-white/[0.06] hover:text-ink-0 focus-visible:bg-white/[0.08] focus-visible:text-ink-0 focus-visible:outline-none'
@@ -107,6 +108,9 @@ export function ProfileMenu({ user, onSignOut }: { user: ProfileUser; onSignOut:
     setOpen(false)
     openDialog(d, focus ? { focus } : undefined)
   }
+  // "Take the tour" is for first-timers only: once the tour was finished or skipped (account flag or this browser) it is gone.
+  const authUser = useAuth((s) => s.user)
+  const showTour = !authUser || !hasSeenTour(authUser)
   const isAdmin = user.isAdmin === true && EDITOR_URL !== ''
 
   return (
@@ -141,15 +145,17 @@ export function ProfileMenu({ user, onSignOut }: { user: ProfileUser; onSignOut:
               }}
             />
           ) : null}
-          <MenuButton
-            icon={Compass}
-            label={t('tour.replay')}
-            testId="chat-menu-tour"
-            onClick={() => {
-              setOpen(false)
-              if (!useTour.getState().active) useTour.getState().start()
-            }}
-          />
+          {showTour ? (
+            <MenuButton
+              icon={Compass}
+              label={t('tour.replay')}
+              testId="chat-menu-tour"
+              onClick={() => {
+                setOpen(false)
+                if (!useTour.getState().active) useTour.getState().start()
+              }}
+            />
+          ) : null}
           {EDITOR_URL ? (
             <>
               <Sep />

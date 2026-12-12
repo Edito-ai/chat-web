@@ -2,12 +2,14 @@
 
 import clsx from 'clsx'
 import { useRouter } from 'next/navigation'
-import { LibraryBig, MoreHorizontal, Pin, PinOff, PanelLeftClose, SquarePen, Trash2, X } from 'lucide-react'
+import { LibraryBig, MessageCircleHeart, MoreHorizontal, Pin, PinOff, PanelLeftClose, SquarePen, Trash2, X } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import { useEffect, useRef, useState } from 'react'
 import { Dialog } from '@/components/Dialog'
 import { useLocale, useT, type MessageKey } from '@/i18n'
-import { Button, IconButton, Logo } from '@/components/ui'
+import { Button, IconButton } from '@/components/ui'
+import { useHelp } from '@/account/helpStore'
+import { BillingCard } from './BillingCard'
 import { groupHistory, type HistoryItem } from './history'
 import { ProfileMenu } from './ProfileMenu'
 import type { ProfileUser } from './profile'
@@ -190,6 +192,7 @@ export interface SidebarProps {
 /** Left rail: brand, New chat, and the user's recent chats grouped by day. Arrow-free: plain buttons in tab order. */
 export function Sidebar({ items, loadState, signedIn, restoring, activeJobId, now, disabled, onNew, onLibrary, libraryActive = false, onOpen, onRetry, onPin, onDelete, onClose, drawer = false, user, onSignOut }: SidebarProps) {
   const { t } = useT()
+  const openSupportMenu = useHelp((s) => s.openMenu)
   const locale = useLocale((s) => s.locale)
   const router = useRouter()
   const groups = groupHistory(items, now)
@@ -199,22 +202,21 @@ export function Sidebar({ items, loadState, signedIn, restoring, activeJobId, no
   useEffect(() => setMounted(true), [])
   return (
     <div data-testid="chat-sidebar" className="flex h-full min-h-0 flex-col">
-      <div className="flex h-14 shrink-0 items-center justify-between px-4">
-        <Logo />
-        <IconButton icon={drawer ? X : PanelLeftClose} aria-label={t(drawer ? 'nav.close' : 'nav.collapse')} onClick={onClose} className="h-10 w-10 md:h-8 md:w-8" />
-      </div>
-
-      <div className="space-y-px px-2 pb-2">
-        <button
-          type="button"
-          data-testid="chat-new-side"
-          disabled={disabled}
-          onClick={onNew}
-          className="group flex h-11 w-full items-center gap-3 rounded-lg px-2.5 text-body font-medium text-ink-0 transition-colors hover:bg-white/[0.06] disabled:opacity-40 md:h-9"
-        >
-          <SquarePen size={17} strokeWidth={1.75} aria-hidden className="text-ink-1 group-hover:text-ink-0" />
-          {t('chat.new')}
-        </button>
+      {/* The logo lives in the top bar; no header row here, so New chat sits right at the top and the collapse button shares its row. */}
+      <div className="space-y-px px-2 pb-2 pt-2">
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            data-testid="chat-new-side"
+            disabled={disabled}
+            onClick={onNew}
+            className="group flex h-11 min-w-0 flex-1 items-center gap-3 rounded-lg px-2.5 text-body font-medium text-ink-0 transition-colors hover:bg-white/[0.06] disabled:opacity-40 md:h-9"
+          >
+            <SquarePen size={17} strokeWidth={1.75} aria-hidden className="text-ink-1 group-hover:text-ink-0" />
+            {t('chat.new')}
+          </button>
+          <IconButton icon={drawer ? X : PanelLeftClose} aria-label={t(drawer ? 'nav.close' : 'nav.collapse')} onClick={onClose} className="h-10 w-10 shrink-0 md:h-8 md:w-8" />
+        </div>
         {signedIn && (
           <button
             type="button"
@@ -294,6 +296,35 @@ export function Sidebar({ items, loadState, signedIn, restoring, activeJobId, no
           ))
         )}
       </nav>
+
+      {/* Help: a friendly card just above billing; its popover (schedule a meeting, report a bug, suggest a feature) opens beside the rail. */}
+      <div className="px-3 pb-2">
+        <button
+          type="button"
+          data-testid="chat-sidebar-help"
+          aria-haspopup="menu"
+          onClick={(e) => {
+            const r = e.currentTarget.getBoundingClientRect()
+            openSupportMenu({ x: r.right + 6, y: r.top })
+          }}
+          className="group flex w-full items-center gap-3 rounded-xl border border-line bg-white/[0.03] px-2.5 py-2 text-left transition-colors hover:bg-white/[0.07]"
+        >
+          <span className="relative grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-gradient-to-br from-brand to-brand-deep text-white">
+            <MessageCircleHeart size={18} strokeWidth={1.9} aria-hidden />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-body font-medium text-ink-0">{t('nav.help')}</span>
+            <span className="block truncate text-caption text-ink-3">{t('nav.help.sub')}</span>
+          </span>
+        </button>
+      </div>
+
+      {/* Billing: on its own, just above the account row, and the only highlighted thing in the sidebar. */}
+      {mounted && signedIn ? (
+        <div className="px-3 pb-2 pt-1">
+          <BillingCard />
+        </div>
+      ) : null}
 
       {mounted && (signedIn || restoring) && user ? <ProfileMenu user={user} onSignOut={onSignOut} /> : null}
     </div>

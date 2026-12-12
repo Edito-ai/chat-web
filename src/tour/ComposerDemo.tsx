@@ -108,7 +108,7 @@ function Ring({ p }: { p: number }) {
 function Chip({ show, accent, children }: { show: number; accent?: boolean; children: ReactNode }) {
   return (
     <li
-      className={clsx('flex max-w-full items-center gap-2 rounded-xl border bg-surface-2 py-1 pl-2 pr-2.5 text-label transition-[border-color,box-shadow] duration-300', accent ? 'border-accent-line shadow-[0_0_0_3px_rgb(255_255_255/0.08)]' : 'border-line')}
+      className={clsx('flex max-w-full items-center gap-2 rounded-xl border bg-surface-2 py-1 pl-2 pr-2.5 text-label transition-[border-color,box-shadow] duration-300', accent ? 'border-accent-line shadow-[0_0_0_3px_rgb(255_158_140/0.12)]' : 'border-line')}
       style={{ opacity: show, transform: `translateY(${(1 - show) * 8}px) scale(${0.94 + show * 0.06})` }}
     >
       {children}
@@ -274,7 +274,7 @@ export function SendDemo({ anchor, radius }: { anchor: Box; radius: number }) {
               // Below the box, so it never covers the chips: an arrow bouncing up at the send button.
               <span className="absolute right-0 top-[calc(100%+14px)] flex flex-col items-end" style={{ opacity: show }}>
                 <ArrowUp size={18} strokeWidth={2.5} className="tour-bounce-up mb-0.5 mr-2.5 text-white" />
-                <span className="whitespace-nowrap rounded-full bg-white px-2.5 py-1 text-caption font-semibold text-black">
+                <span className="whitespace-nowrap rounded-full bg-white px-2.5 py-1 text-caption font-semibold text-black shadow-[0_8px_20px_-8px_rgb(255_90_80/0.9)]">
                   {t('tour.demo.clickSend')}
                 </span>
               </span>
