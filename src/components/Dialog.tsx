@@ -1,9 +1,9 @@
 'use client'
 
 import clsx from 'clsx'
-import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { useEffect, useId, useRef, type CSSProperties, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { X } from 'lucide-react'
+import { X, type LucideIcon } from 'lucide-react'
 import { useT } from '@/i18n'
 
 const FOCUSABLE =
@@ -16,6 +16,10 @@ const FOCUSABLE =
  */
 export function Dialog({
   title,
+  subtitle,
+  icon: Icon,
+  size = 'default',
+  style,
   onClose,
   children,
   headerExtra,
@@ -23,6 +27,11 @@ export function Dialog({
   testId,
 }: {
   title: string
+  subtitle?: string
+  icon?: LucideIcon
+  /** `wide` (760px) has the desktop app's compact header: icon, small title and subtitle. */
+  size?: 'default' | 'wide'
+  style?: CSSProperties
   onClose: () => void
   children: ReactNode
   headerExtra?: ReactNode
@@ -30,6 +39,7 @@ export function Dialog({
   testId?: string
 }) {
   const { t } = useT()
+  const wide = size === 'wide'
   const titleId = useId()
   const panelRef = useRef<HTMLDivElement>(null)
   const closeRef = useRef(onClose)
@@ -84,15 +94,21 @@ export function Dialog({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
+        style={style}
         className={clsx(
-          'relative flex max-h-[92dvh] w-full max-w-[34rem] flex-col overflow-hidden border border-line-strong bg-surface-2 shadow-lift outline-none',
+          'relative flex max-h-[92dvh] w-full flex-col overflow-hidden border border-line-strong shadow-lift outline-none',
+          wide ? 'max-w-[760px] bg-surface-1' : 'max-w-[34rem] bg-surface-2',
           'rounded-t-2xl sm:max-h-[86dvh] sm:rounded-2xl',
         )}
       >
-        <header className="flex shrink-0 items-center gap-2 border-b border-line px-5 py-3">
-          <h2 id={titleId} className="min-w-0 flex-1 truncate font-display text-title font-semibold tracking-[-0.01em] text-ink-0">
-            {title}
-          </h2>
+        <header className={clsx('flex shrink-0 items-center gap-2 border-b border-line', wide ? 'min-h-11 px-4 py-1.5' : 'px-5 py-3')}>
+          {Icon ? <Icon size={14} strokeWidth={1.75} aria-hidden className="shrink-0 text-ink-3" /> : null}
+          <div className="min-w-0 flex-1">
+            <h2 id={titleId} className={clsx('truncate text-ink-0', wide ? 'text-body font-medium' : 'font-display text-title font-semibold tracking-[-0.01em]')}>
+              {title}
+            </h2>
+            {subtitle ? <p className="truncate text-caption text-ink-3">{subtitle}</p> : null}
+          </div>
           {headerExtra}
           <button
             type="button"
@@ -103,7 +119,7 @@ export function Dialog({
             <X size={16} strokeWidth={1.75} aria-hidden />
           </button>
         </header>
-        <div data-dialog-body className="scroll-thin min-h-0 flex-1 overflow-y-auto px-5 py-4">
+        <div data-dialog-body className={clsx('scroll-thin min-h-0 flex-1 overflow-y-auto', wide ? 'p-4' : 'px-5 py-4')}>
           {children}
         </div>
       </div>

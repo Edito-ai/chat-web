@@ -1,53 +1,26 @@
-/**
- * Opening a checkout in a NEW tab. A blank tab is opened synchronously inside the click (so popup blockers allow it),
- * detached from this page (`opener = null`, the same isolation as `noopener`), then pointed at the URL once the
- * backend has answered.
- */
-
+/** Vets and opens the hosted Razorpay page: only the fallback for when the in-page popup script cannot load. */
 const RAZORPAY_HOSTS = ['razorpay.com', 'rzp.io']
 
-function parse(url: string): URL | null {
-  try {
-    return new URL(url)
-  } catch {
-    return null
-  }
-}
-
-/** Only http(s) may be opened; a Razorpay page must be https on a Razorpay host. Mirrors the editor's vetting. */
+/** Only an https URL on a Razorpay host may be opened (it came from the backend, but a navigation is cheap to vet). */
 export function isSafeCheckoutUrl(url: string): boolean {
-  const u = parse(url)
-  if (!u) return false
-  if (u.protocol !== 'https:' && u.protocol !== 'http:') return false
-  const host = u.hostname.toLowerCase()
-  const razorpay = RAZORPAY_HOSTS.some((d) => host === d || host.endsWith(`.${d}`))
-  return !razorpay || u.protocol === 'https:'
+  try {
+    const u = new URL(url)
+    const host = u.hostname.toLowerCase()
+    return u.protocol === 'https:' && RAZORPAY_HOSTS.some((d) => host === d || host.endsWith(`.${d}`))
+  } catch {
+    return false
+  }
 }
 
-export interface PendingTab {
-  navigate: (url: string) => 'opened' | 'blocked' | 'unsafe'
-  abort: () => void
-}
-
-export function openCheckoutTab(open: typeof window.open = (...a) => window.open(...a)): PendingTab {
-  const w = open('about:blank', '_blank')
-  if (w) {
-    try {
-      w.opener = null
-    } catch {
-      // cross-origin guard: nothing to detach
-    }
+/** Opens the page in a new, detached tab. `blocked` (popup blocker) means the caller should offer a link. Throws on an unsafe URL. */
+export function launchCheckout(url: string, open: typeof window.open = (...a) => window.open(...a)): 'opened' | 'blocked' {
+  if (!isSafeCheckoutUrl(url)) throw new Error('The checkout link is not valid. Please try again.')
+  const w = open(url, '_blank')
+  if (!w) return 'blocked'
+  try {
+    w.opener = null
+  } catch {
+    // already cross-origin: nothing to detach
   }
-  return {
-    navigate: (url) => {
-      if (!isSafeCheckoutUrl(url)) {
-        w?.close()
-        return 'unsafe'
-      }
-      if (!w || w.closed) return 'blocked'
-      w.location.href = url
-      return 'opened'
-    },
-    abort: () => w?.close(),
-  }
+  return 'opened'
 }

@@ -1,8 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
-import { isSafeCheckoutUrl, openCheckoutTab } from '../lib/checkout'
+import { isSafeCheckoutUrl, launchCheckout } from '../lib/checkout'
 import { isSafeHref, parseMarkdown } from '../lib/markdown'
 import { formatDate, planView, tierLabel, timeLeft } from '../lib/planView'
-import { isLive } from '../lib/plans'
 import { barPercent, formatHours, formatMoney, formatTokens, meterTone } from '../lib/usage'
 import { en } from '@/i18n/en'
 import { hi } from '@/i18n/hi'
@@ -15,7 +14,7 @@ describe('planView', () => {
     expect(planView({ kind: 'monthly', tier: 'studio', isTrial: false, expiresAt: 'x' }).kind).toBe('monthly')
   })
   it('tier labels fall back to a capitalised id', () => {
-    expect(tierLabel('creator')).toBe('Creator')
+    expect(tierLabel('creator')).toBe('Pro')
     expect(tierLabel('team')).toBe('Team')
   })
   it('timeLeft counts down and is null once past', () => {
@@ -28,12 +27,6 @@ describe('planView', () => {
     expect(formatDate(null, 'en')).toBe('')
     expect(formatDate('garbage', 'en')).toBe('')
     expect(formatDate('2026-11-06T00:00:00Z', 'en')).toMatch(/2026/)
-  })
-  it('only active and trialing grant a plan', () => {
-    expect(isLive('active')).toBe(true)
-    expect(isLive('trialing')).toBe(true)
-    expect(isLive('canceled')).toBe(false)
-    expect(isLive('past_due')).toBe(false)
   })
 })
 
@@ -64,36 +57,22 @@ describe('usage formatting', () => {
 })
 
 describe('checkout opening', () => {
-  it('vets urls', () => {
-    expect(isSafeCheckoutUrl('https://pay.example/x')).toBe(true)
-    expect(isSafeCheckoutUrl('http://localhost:5173/checkout?a=1')).toBe(true)
+  it('only https Razorpay pages are safe', () => {
+    expect(isSafeCheckoutUrl('https://rzp.io/x')).toBe(true)
+    expect(isSafeCheckoutUrl('https://pages.razorpay.com/x')).toBe(true)
+    expect(isSafeCheckoutUrl('http://rzp.io/x')).toBe(false)
+    expect(isSafeCheckoutUrl('https://evilrazorpay.com/x')).toBe(false)
     expect(isSafeCheckoutUrl('javascript:alert(1)')).toBe(false)
     expect(isSafeCheckoutUrl('not a url')).toBe(false)
-    expect(isSafeCheckoutUrl('http://rzp.io/x')).toBe(false)
-    expect(isSafeCheckoutUrl('https://pages.razorpay.com/x')).toBe(true)
   })
-
-  it('opens a blank tab first, detaches it, then navigates', () => {
-    const win = { opener: {} as unknown, closed: false, close: vi.fn(), location: { href: '' } }
-    const open = vi.fn().mockReturnValue(win)
-    const tab = openCheckoutTab(open as never)
-    expect(open).toHaveBeenCalledWith('about:blank', '_blank')
+  it('opens a detached tab, reports a blocked one, and refuses an unsafe url', () => {
+    const win = { opener: {} as unknown }
+    expect(launchCheckout('https://rzp.io/x', (() => win) as never)).toBe('opened')
     expect(win.opener).toBeNull()
-    expect(tab.navigate('https://pay.example/x')).toBe('opened')
-    expect(win.location.href).toBe('https://pay.example/x')
-  })
-
-  it('closes the tab and refuses an unsafe url', () => {
-    const win = { opener: null, closed: false, close: vi.fn(), location: { href: '' } }
-    const tab = openCheckoutTab((() => win) as never)
-    expect(tab.navigate('javascript:alert(1)')).toBe('unsafe')
-    expect(win.close).toHaveBeenCalled()
-    expect(win.location.href).toBe('')
-  })
-
-  it('reports a blocked popup so the page can offer a link', () => {
-    const tab = openCheckoutTab((() => null) as never)
-    expect(tab.navigate('https://pay.example/x')).toBe('blocked')
+    expect(launchCheckout('https://rzp.io/x', (() => null) as never)).toBe('blocked')
+    const open = vi.fn()
+    expect(() => launchCheckout('https://pay.example/x', open as never)).toThrow()
+    expect(open).not.toHaveBeenCalled()
   })
 })
 

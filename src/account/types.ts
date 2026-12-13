@@ -137,3 +137,21 @@ export interface TicketReceipt {
   id: string
   reference: string
 }
+
+/** `POST /billing/razorpay/checkout {tier}`: a new subscription for Razorpay's popup; `url` is its hosted page. */
+export interface PlanCheckout {
+  subscriptionId: string
+  keyId: string
+  name: string
+  email: string
+  url: string
+}
+
+/** What the popup hands back after a paid checkout; the server checks the signature. */
+export interface PlanPayment {
+  subscriptionId: string
+  paymentId: string
+  signature: string
+}
+
+export type PaymentResultStatus = 'pending' | 'success' | 'failed' | 'cancelled' | 'expired' | 'not_found'

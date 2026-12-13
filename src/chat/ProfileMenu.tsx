@@ -104,9 +104,9 @@ export function ProfileMenu({ user, onSignOut }: { user: ProfileUser; onSignOut:
     else if (e.key === 'Tab') setOpen(false)
   }
 
-  const pick = (d: AccountDialog, focus?: 'plans') => {
+  const pick = (d: AccountDialog) => {
     setOpen(false)
-    openDialog(d, focus ? { focus } : undefined)
+    openDialog(d)
   }
   // "Take the tour" is for first-timers only: once the tour was finished or skipped (account flag or this browser) it is gone.
   const authUser = useAuth((s) => s.user)
@@ -127,7 +127,7 @@ export function ProfileMenu({ user, onSignOut }: { user: ProfileUser; onSignOut:
           <div className="px-3 py-2">
             <p className="truncate text-body font-medium text-ink-0">{name}</p>
             <p className="truncate text-label text-ink-3">{user.email}</p>
-            <PlanBadge onUpgrade={() => pick('billing', 'plans')} />
+            <PlanBadge onUpgrade={() => pick('billing')} />
           </div>
           <Sep />
           <MenuButton icon={BarChart3} label={t('acct.menu.usage')} testId="chat-menu-usage" onClick={() => pick('usage')} />

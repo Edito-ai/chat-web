@@ -1,4 +1,5 @@
-import { apiClient } from '@/lib/apiClient'
+import { ApiError, apiClient } from '@/lib/apiClient'
+import type { BackendPlan } from '../lib/planCards'
 import { debugCountryHeaders } from './weeklyPass'
 import type {
   BillingTier,
@@ -8,6 +9,9 @@ import type {
   CardVerifyStatus,
   Entitlement,
   FreeCreditStatus,
+  PaymentResultStatus,
+  PlanCheckout,
+  PlanPayment,
   SubscriptionInfo,
   SubscriptionUsage,
   TokenUsage,
@@ -96,6 +100,37 @@ export async function createCheckoutSession(tier: BillingTier): Promise<string> 
 /** `POST /billing/trial/checkout-session`: 30-day Creator trial; the device id is an abuse signal only. */
 export async function startFreeTrial(deviceFingerprint: string, devicePlatform: 'web' | 'electron'): Promise<string> {
   const res = await apiClient.post('/billing/trial/checkout-session', { deviceFingerprint, devicePlatform })
+  return String(res?.url ?? '')
+}
+
+/** `GET /billing/plans`: what the backend sells. `null` when it has no such route (the cards are then a preview, no buy buttons). */
+export async function fetchPlans(): Promise<BackendPlan[] | null> {
+  try {
+    const res = await apiClient.get('/billing/plans')
+    return (res?.plans as BackendPlan[] | undefined) ?? null
+  } catch (e) {
+    if (e instanceof ApiError && (e.status === 404 || e.status === 405)) return null
+    throw e
+  }
+}
+
+/** Real money: only on a user click. */
+export async function createPlanCheckout(tier: string): Promise<PlanCheckout> {
+  return (await apiClient.post('/billing/razorpay/checkout', { tier })) as PlanCheckout
+}
+
+export async function confirmPlanPayment(payment: PlanPayment): Promise<void> {
+  await apiClient.post('/billing/razorpay/confirm', payment)
+}
+
+export async function fetchPaymentStatus(subscriptionId: string): Promise<PaymentResultStatus> {
+  const res = await apiClient.get(`/billing/payment-status?${new URLSearchParams({ kind: 'subscription', id: subscriptionId })}`)
+  return res.status as PaymentResultStatus
+}
+
+/** One-off pay-as-you-go top-up: the URL of a Razorpay hosted page. */
+export async function createTopUpCheckout(packId: string): Promise<string> {
+  const res = await apiClient.post('/billing/topup/checkout-session', { packId, provider: 'razorpay' })
   return String(res?.url ?? '')
 }
 

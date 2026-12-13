@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import type { HelpTab } from './accountStore'
+import type { MeetingTopic } from './lib/supportTickets'
 
 /** What the Help dialog starts with when something else (the "stuck" nudge) opens it. */
 export interface HelpPrefill {
@@ -16,9 +17,11 @@ interface HelpState {
   /** Where the sidebar's Help popover is open (viewport point), or null. */
   menu: { x: number; y: number } | null
   flow: SupportFlow | null
+  /** The topic the meeting form starts on ("Talk to sales" picks Enterprise). */
+  topic: MeetingTopic | null
   openMenu: (at: { x: number; y: number }) => void
   closeMenu: () => void
-  openFlow: (flow: SupportFlow) => void
+  openFlow: (flow: SupportFlow, topic?: MeetingTopic) => void
   closeFlow: () => void
   open: { tab: HelpTab; prefill?: HelpPrefill } | null
   show: (tab: HelpTab, prefill?: HelpPrefill) => void
@@ -30,9 +33,10 @@ export const useHelp = create<HelpState>()((set) => ({
   open: null,
   menu: null,
   flow: null,
+  topic: null,
   openMenu: (menu) => set({ menu }),
   closeMenu: () => set({ menu: null }),
-  openFlow: (flow) => set({ menu: null, flow }),
+  openFlow: (flow, topic) => set({ menu: null, flow, topic: topic ?? null }),
   closeFlow: () => set({ flow: null }),
   show: (tab, prefill) => set({ open: { tab, prefill } }),
   hide: () => set({ open: null }),

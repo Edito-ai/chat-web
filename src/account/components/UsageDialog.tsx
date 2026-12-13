@@ -60,7 +60,7 @@ export function UsageDialog() {
           <section data-testid="usage-noplan" className="rounded-xl border border-dashed border-line-strong p-4">
             <h3 className="text-body font-medium text-ink-0">{t('acct.usage.noPlan')}</h3>
             <p className="mt-1 text-label text-ink-3">{t('acct.usage.noPlanBody')}</p>
-            <Button variant="secondary" className="mt-3 h-9" onClick={() => openDialog('billing', { focus: 'plans' })}>
+            <Button variant="secondary" className="mt-3 h-9" onClick={() => openDialog('billing')}>
               {t('acct.usage.seePlans')}
             </Button>
           </section>

@@ -3,6 +3,7 @@ import * as weekly from './services/weeklyPass'
 import * as support from './services/supportApi'
 import { deleteAccount } from './services/accountDelete'
 import { openCardCheckout } from './lib/razorpayCheckout'
+import { openPlanCheckout } from './lib/planCheckout'
 
 /** Every network call the account UI makes, behind one seam so /dev/preview can swap in fixtures. */
 export const realAccountApi = {
@@ -15,6 +16,12 @@ export const realAccountApi = {
   cardVerifyOrder: billing.createCardVerifyOrder,
   cardVerifyConfirm: billing.confirmCardVerify,
   openCardCheckout,
+  plans: billing.fetchPlans,
+  planCheckout: billing.createPlanCheckout,
+  openPlanCheckout,
+  planConfirm: billing.confirmPlanPayment,
+  paymentStatus: billing.fetchPaymentStatus,
+  topUp: billing.createTopUpCheckout,
   checkout: billing.createCheckoutSession,
   trial: billing.startFreeTrial,
   cancel: billing.cancelSubscription,

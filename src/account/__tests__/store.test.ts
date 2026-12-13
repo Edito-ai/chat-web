@@ -29,10 +29,10 @@ describe('account store', () => {
     expect(useAccount.getState()).toMatchObject({ status: 'loaded', entitlement: ent })
   })
 
-  it('opens and closes dialogs, remembering the plans focus', () => {
-    useAccount.getState().openDialog('billing', { focus: 'plans' })
-    expect(useAccount.getState()).toMatchObject({ dialog: 'billing', billingFocus: 'plans' })
+  it('opens and closes dialogs', () => {
+    useAccount.getState().openDialog('billing')
+    expect(useAccount.getState()).toMatchObject({ dialog: 'billing' })
     useAccount.getState().closeDialog()
-    expect(useAccount.getState()).toMatchObject({ dialog: null, billingFocus: null })
+    expect(useAccount.getState()).toMatchObject({ dialog: null })
   })
 })

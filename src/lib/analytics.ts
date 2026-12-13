@@ -68,7 +68,15 @@ export function trackChatEvent(
 }
 
 export function trackBillingEvent(
-  action: 'view_pricing' | 'begin_checkout' | 'purchase',
+  action:
+    | 'view_pricing'
+    | 'plan_select'
+    | 'begin_checkout'
+    | 'checkout_dismissed'
+    | 'purchase'
+    | 'payment_pending'
+    | 'payment_failed'
+    | 'subscription_cancel',
   params?: Record<string, unknown>,
 ): void {
   trackGAEvent(action, params)

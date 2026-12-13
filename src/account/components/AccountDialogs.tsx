@@ -1,7 +1,7 @@
 'use client'
 
 import { useAccount } from '../accountStore'
-import { BillingDialog } from './BillingDialog'
+import { PricingDialog } from './PricingDialog'
 import { HelpDialog } from './HelpDialog'
 import { LegalDialog } from './LegalDialog'
 import { UsageDialog } from './UsageDialog'
@@ -10,7 +10,7 @@ import { UsageDialog } from './UsageDialog'
 export function AccountDialogs() {
   const dialog = useAccount((s) => s.dialog)
   if (dialog === 'usage') return <UsageDialog />
-  if (dialog === 'billing') return <BillingDialog />
+  if (dialog === 'billing') return <PricingDialog />
   if (dialog === 'help') return <HelpDialog />
   if (dialog === 'legal') return <LegalDialog />
   return null

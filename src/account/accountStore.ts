@@ -24,8 +24,6 @@ interface AccountState {
   /** `loading` only until the first answer; a later failed refresh keeps the plan we already know. */
   status: 'idle' | 'loading' | 'loaded' | 'error'
   dialog: AccountDialog | null
-  /** Scroll/focus target inside the billing dialog (the "Pricing / Upgrade" entry). */
-  billingFocus: 'plans' | null
   /** Which tab of the Help dialog opens first (the visible Help button picks one). */
   helpTab: HelpTab
   /** Starter-credit offer, fetched once after login; never blocks anything. */
@@ -47,7 +45,7 @@ interface AccountState {
   /** Order -> Razorpay modal -> confirm. Closing the modal is not an error; a failure leaves a sentence in `cardClaim.error`. */
   claimWithCard: (email?: string | null) => Promise<void>
   clearCardClaim: () => void
-  openDialog: (d: AccountDialog, opts?: { focus?: 'plans'; tab?: HelpTab }) => void
+  openDialog: (d: AccountDialog, opts?: { tab?: HelpTab }) => void
   closeDialog: () => void
   reset: () => void
 }
@@ -57,7 +55,6 @@ export const useAccount = create<AccountState>()((set, get) => ({
   tokenUsage: null,
   status: 'idle',
   dialog: null,
-  billingFocus: null,
   helpTab: 'faq',
   credit: null,
   creditLoad: 'idle',
@@ -128,7 +125,7 @@ export const useAccount = create<AccountState>()((set, get) => ({
     void get().refresh()
     return credit
   },
-  openDialog: (dialog, opts) => set({ dialog, billingFocus: opts?.focus ?? null, helpTab: opts?.tab ?? 'faq' }),
-  closeDialog: () => set({ dialog: null, billingFocus: null }),
-  reset: () => set({ entitlement: null, tokenUsage: null, status: 'idle', dialog: null, billingFocus: null, credit: null, creditLoad: 'idle', creditDismissed: false, cardVerify: null, cardVerifyLoad: 'idle', cardClaim: NO_CLAIM }),
+  openDialog: (dialog, opts) => set({ dialog, helpTab: opts?.tab ?? 'faq' }),
+  closeDialog: () => set({ dialog: null }),
+  reset: () => set({ entitlement: null, tokenUsage: null, status: 'idle', dialog: null, credit: null, creditLoad: 'idle', creditDismissed: false, cardVerify: null, cardVerifyLoad: 'idle', cardClaim: NO_CLAIM }),
 }))

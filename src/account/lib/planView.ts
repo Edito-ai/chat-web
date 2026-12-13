@@ -17,7 +17,7 @@ export function planView(e: Entitlement | null): PlanView {
 }
 
 export function tierLabel(tier: string): string {
-  const known: Record<string, string> = { creator: 'Creator', studio: 'Studio', weekly: 'Weekly Pass' }
+  const known: Record<string, string> = { starter: 'Starter', creator: 'Pro', studio: 'Studio', weekly: 'Weekly Pass' }
   return known[tier] ?? (tier ? tier.charAt(0).toUpperCase() + tier.slice(1) : tier)
 }
 

@@ -103,6 +103,13 @@ export function accountFixtureApi(s: AccountScenario): Partial<AccountApi> {
       f.weeklyPass
         ? { id: 'wp', status: 'active', currency: 'INR', totalAmount: 1500, startedAt: iso(-3 * day), expiresAt: iso(4 * day), lastPaymentError: null, createdAt: iso(-3 * day), isActive: true }
         : null,
+    plans: async () => [
+      { id: 'starter', kind: 'subscription', name: 'Starter', price: 15, currency: 'USD', interval: 'month', popular: false },
+      { id: 'creator', kind: 'subscription', name: 'Pro', price: 29, currency: 'USD', interval: 'month', popular: true },
+      { id: 'studio', kind: 'subscription', name: 'Studio', price: 59, currency: 'USD', interval: 'month', popular: false },
+    ],
+    planCheckout: blocked,
+    topUp: blocked,
     weeklySync: blocked,
     checkout: blocked,
     trial: blocked,

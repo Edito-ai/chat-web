@@ -137,7 +137,7 @@ function MeetingForm({ onSent }: { onSent: () => void }) {
   const [name, setName] = useState(user?.name ?? '')
   const [email, setEmail] = useState(user?.email ?? '')
   const [preferredAt, setPreferredAt] = useState('')
-  const [topic, setTopic] = useState<MeetingTopic>('technical')
+  const [topic, setTopic] = useState<MeetingTopic>(() => useHelp.getState().topic ?? 'technical')
   const [note, setNote] = useState('')
   const { sending, error, send } = useSend(onSent)
   const slotOk = isFutureSlot(preferredAt)

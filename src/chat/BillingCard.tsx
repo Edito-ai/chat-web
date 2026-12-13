@@ -5,11 +5,11 @@ import { CreditCard, Sparkles } from 'lucide-react'
 import { useEffect } from 'react'
 import { useT } from '@/i18n'
 import { useAccount } from '@/account/accountStore'
-import { planView, tierLabel } from '@/account/lib/planView'
+import { currentPlanName, isPaidPlan } from '@/account/lib/planCards'
 
 /**
  * The sidebar's billing card, just above the account row: the one highlighted thing in the rail (a thin white gradient
- * edge and a soft glow). It shows the plan the account is on and opens "Plan & billing". `compact` is the collapsed
+ * edge and a soft glow). It shows the plan the account is on and opens the plans (PricingDialog). `compact` is the collapsed
  * sidebar's version: only the highlighted icon, with the plan in its tooltip.
  */
 export function BillingCard({ compact = false }: { compact?: boolean }) {
@@ -21,17 +21,16 @@ export function BillingCard({ compact = false }: { compact?: boolean }) {
     if (useAccount.getState().status === 'idle') void useAccount.getState().refresh()
   }, [])
 
-  // The onboarding credit (tier "beta") is the free plan.
-  const view = planView(entitlement)
-  const paid = view.kind !== 'free' && view.tier !== 'beta'
+  const name = currentPlanName(entitlement)
+  const paid = isPaidPlan(entitlement)
   const plan =
     status === 'idle' || (status === 'loading' && !entitlement)
       ? t('nav.billing.checking')
-      : paid
-        ? t('nav.billing.plan', { plan: tierLabel(view.tier ?? '') })
+      : name
+        ? t('nav.billing.plan', { plan: name })
         : t('nav.billing.free')
   const cta = paid ? t('nav.billing.manage') : t('nav.billing.explore')
-  const open = () => openDialog('billing', paid ? undefined : { focus: 'plans' })
+  const open = () => openDialog('billing')
 
   if (compact) {
     const label = `${t('nav.billing.label')}: ${plan}. ${cta}`
