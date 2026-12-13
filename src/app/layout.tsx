@@ -10,6 +10,7 @@ import './globals.css'
 import { ActivityLog } from '@/components/ActivityLog'
 import { LocaleSync } from '@/components/LocaleSync'
 import { ServerWaking } from '@/components/ServerWaking'
+import { ArtifactHistoryBoundary } from '@/chat/useArtifactHistory'
 import { GA_MEASUREMENT_ID } from '@/lib/env'
 import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from '@/lib/site'
 
@@ -88,7 +89,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <LocaleSync />
         <ServerWaking />
         <ActivityLog />
-        {children}
+        <ArtifactHistoryBoundary>{children}</ArtifactHistoryBoundary>
       </body>
     </html>
   )

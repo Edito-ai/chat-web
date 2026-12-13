@@ -76,18 +76,21 @@ function rawRequest(path: string, options: RequestInit, accessToken: string | nu
   return fetchOrExplain(`${API_BASE}${path}`, { ...options, headers, credentials: 'omit' })
 }
 
-let onAccessPending: ((contact: unknown) => void) | null = null
-/** The access store registers here (so this file never imports it): called when the server says the account is not approved. */
-export function setAccessPendingHandler(fn: ((contact: unknown) => void) | null): void {
+let onAccessPending: ((contact: unknown, requestedBy?: string | null) => void) | null = null
+/**
+ * The access store registers here (so this file never imports it): called when the server says the account is not approved,
+ * with the id of the person signed in when the refused request was sent (a late answer may be about someone signed out since).
+ */
+export function setAccessPendingHandler(fn: ((contact: unknown, requestedBy?: string | null) => void) | null): void {
   onAccessPending = fn
 }
 
-async function parseOrThrow(res: Response, path = '', method = 'GET'): Promise<any> {
+async function parseOrThrow(res: Response, path = '', method = 'GET', requestedBy: string | null = null): Promise<any> {
   if (res.status === 204) return undefined
   const isJson = res.headers.get('content-type')?.includes('application/json')
   const body = isJson ? await res.json().catch(() => undefined) : undefined
   if (!res.ok) {
-    if (res.status === 403 && body?.code === 'access_pending') onAccessPending?.(body.contact)
+    if (res.status === 403 && body?.code === 'access_pending') onAccessPending?.(body.contact, requestedBy)
     const reason = body?.error ?? body?.detail ?? res.statusText
     const err = new ApiError(
       res.status,
@@ -116,7 +119,7 @@ async function request(path: string, options: RequestInit = {}): Promise<any> {
   if (res.status === 401 && auth.status === 'authenticated' && !path.startsWith('/auth/')) {
     if (await useAuth.getState().silentRefresh()) res = await rawRequest(path, options, useAuth.getState().accessToken)
   }
-  return parseOrThrow(res, path, (options.method ?? 'GET').toUpperCase())
+  return parseOrThrow(res, path, (options.method ?? 'GET').toUpperCase(), auth.user?.id ?? null)
 }
 
 type Opts = { signal?: AbortSignal; headers?: Record<string, string> }

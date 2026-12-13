@@ -23,7 +23,7 @@ export function ServerWaking() {
       data-testid="server-waking"
       role="status"
       aria-live="polite"
-      className="fixed inset-x-0 top-3 z-[100] flex justify-center px-4 pointer-events-none"
+      className="fixed inset-x-0 top-[calc(4rem+env(safe-area-inset-top))] md:top-3 z-[100] flex justify-center px-4 pointer-events-none"
     >
       <div className="pointer-events-auto flex max-w-md animate-rise items-start gap-3 rounded-2xl border border-white/15 bg-surface-2/95 px-4 py-3 shadow-lift backdrop-blur-md">
         <Loader2 size={18} aria-hidden className="mt-0.5 shrink-0 animate-spin text-accent" />
