@@ -3,9 +3,17 @@
 import { Mail, MessageSquare } from 'lucide-react'
 import { useT } from '@/i18n'
 import { useAuth } from '@/auth/authStore'
-import { useAccess } from '@/auth/access'
-import { whatsappLink } from '@/auth/AccessPending'
 import { TID } from './testIds'
+
+/** Who to ask for a plan (the same contact the server's `/access` used to send). */
+const CONTACT = { email: 'hello@trybroll.com', phone: '8595851170' }
+
+/** A WhatsApp chat with `phone` (digits only; a bare 10-digit number is Indian, so 91 goes in front) and a first message ready to send. */
+function whatsappLink(phone: string, text: string): string {
+  const digits = phone.replace(/\D/g, '')
+  const full = digits.length === 10 ? `91${digits}` : digits
+  return `https://wa.me/${full}${text ? `?text=${encodeURIComponent(text)}` : ''}`
+}
 
 /**
  * Shown when the server refused an edit because the account has no plan or credit left. There is no self-serve free
@@ -13,7 +21,7 @@ import { TID } from './testIds'
  */
 export function NeedPlanNotice({ show }: { show: boolean }) {
   const { t } = useT()
-  const contact = useAccess((s) => s.contact)
+  const contact = CONTACT
   const email = useAuth((s) => s.user?.email ?? '')
   if (!show) return null
   return (

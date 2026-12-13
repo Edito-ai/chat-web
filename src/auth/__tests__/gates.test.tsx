@@ -10,7 +10,6 @@ vi.mock('../useSession', () => ({ useSession: () => useAuth.getState().status })
 
 import { HomeGate } from '@/app/HomeGate'
 import { LoginGate } from '@/app/LoginGate'
-import { useAccess } from '../access'
 import { useAuth } from '../authStore'
 import { apiClient } from '@/lib/apiClient'
 
@@ -27,7 +26,6 @@ beforeEach(() => {
   host = document.createElement('div')
   document.body.appendChild(host)
   root = createRoot(host)
-  useAccess.setState({ status: 'approved', checked: true })
   vi.stubGlobal('fetch', async () => new Response('[]', { status: 200, headers: { 'content-type': 'application/json' } }))
 })
 afterEach(async () => {
@@ -44,8 +42,7 @@ describe('HomeGate', () => {
     expect($('onboarding')).toBeNull()
   })
 
-  it('shows the onboarding first to an account that never did it (before the access check, so finishing can approve it)', async () => {
-    useAccess.setState({ status: 'pending', checked: true })
+  it('shows the onboarding first to an account that never did it', async () => {
     useAuth.setState({ ...SIGNED_IN, user: { id: 'u', email: 'a@b.c', name: 'A', needsOnboarding: true } })
     await act(async () => root.render(<HomeGate />))
     expect($('onboarding')).not.toBeNull()
@@ -68,134 +65,36 @@ describe('HomeGate', () => {
   })
 })
 
-describe('HomeGate with a remembered approval', () => {
-  const KEY = 'edito.chat-web.access.v1'
-  const A = { id: 'user-a', email: 'a@example.test', name: 'A', needsOnboarding: false }
-  const B = { id: 'user-b', email: 'b@example.test', name: 'B', needsOnboarding: false }
-  const remember = (userId: string) => localStorage.setItem(KEY, JSON.stringify({ v: 1, userId, approved: true }))
-  const signIn = (user: typeof A) => useAuth.setState({ ...SIGNED_IN, user })
-  const restoring = () => host.textContent?.includes('Restoring your session') === true
+describe('HomeGate without the access page', () => {
   const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
-  /** /access answers only when the test says so; every other request answers at once. */
-  let accessCalls: { resolve: (r: Response) => void }[]
-  let other: (url: string) => Promise<Response>
-  const answerAccess = async (body: unknown) => {
-    await act(async () => {
-      accessCalls.shift()!.resolve(json(body))
-    })
-  }
-
+  let urls: string[]
   beforeEach(() => {
-    accessCalls = []
-    other = async () => json([])
-    vi.stubGlobal('fetch', (url: string) =>
-      String(url).endsWith('/access') ? new Promise<Response>((resolve) => accessCalls.push({ resolve })) : other(String(url)),
-    )
-    useAuth.setState({ status: 'unauthenticated', user: null, accessToken: null, refreshToken: null, pendingSignup: null, celebration: null })
-    useAccess.getState().reset() // the file's own beforeEach seeds an approval: start these from nothing
-    localStorage.clear()
+    urls = []
+    vi.stubGlobal('fetch', async (url: string) => {
+      urls.push(String(url))
+      return String(url).endsWith('/chat/jobs') ? json({ error: 'pending', code: 'access_pending' }, 403) : json([])
+    })
   })
   afterEach(() => {
     useAuth.setState({ status: 'unauthenticated', user: null, accessToken: null, refreshToken: null, pendingSignup: null, celebration: null })
-    localStorage.clear()
   })
 
-  it('the same person reloading sees the chat at once, while /access is asked once in the background', async () => {
-    remember('user-a')
-    signIn(A)
+  it('a signed-in person sees the chat at once: no Restoring screen, and /access is not asked', async () => {
+    useAuth.setState({ ...SIGNED_IN, user: { id: 'u', email: 'a@b.c', name: 'A', needsOnboarding: false } })
     await act(async () => root.render(<StrictMode><HomeGate /></StrictMode>))
     expect($('chat-screen')).not.toBeNull()
-    expect(restoring()).toBe(false)
-    expect(accessCalls).toHaveLength(1) // still unanswered, and not asked twice by StrictMode
-    await answerAccess({ approved: true })
-    expect($('chat-screen')).not.toBeNull()
-    expect(JSON.parse(localStorage.getItem(KEY)!)).toEqual({ v: 1, userId: 'user-a', approved: true })
+    expect(host.textContent).not.toContain('Restoring your session')
+    expect(urls.some((u) => u.endsWith('/access'))).toBe(false)
   })
 
-  it('a background answer of pending shows the access screen and forgets the approval', async () => {
-    remember('user-a')
-    signIn(A)
-    await act(async () => root.render(<HomeGate />))
-    expect($('chat-screen')).not.toBeNull()
-    await answerAccess({ approved: false, contact: { email: 'x@y.z', phone: '1' } })
-    expect($('access-pending')).not.toBeNull()
-    expect($('chat-screen')).toBeNull()
-    expect(localStorage.getItem(KEY)).toBeNull()
-  })
-
-  it('without a remembered approval the screen waits for /access, as before', async () => {
-    signIn(A)
-    await act(async () => root.render(<HomeGate />))
-    expect(restoring()).toBe(true)
-    expect($('chat-screen')).toBeNull()
-    await answerAccess({ approved: true })
-    expect($('chat-screen')).not.toBeNull()
-  })
-
-  it('someone else\'s approval is not used: the next person waits for their own answer', async () => {
-    remember('user-a')
-    signIn(B)
-    await act(async () => root.render(<HomeGate />))
-    expect(restoring()).toBe(true)
-    await answerAccess({ approved: false })
-    expect($('access-pending')).not.toBeNull()
-  })
-
-  it('switching account while the page is open asks /access again, for the new person', async () => {
-    remember('user-a')
-    signIn(A)
-    await act(async () => root.render(<HomeGate />))
-    await answerAccess({ approved: true })
-    await act(async () => signIn(B))
-    expect(restoring()).toBe(true)
-    expect(accessCalls).toHaveLength(1)
-    await answerAccess({ approved: false })
-    expect($('access-pending')).not.toBeNull()
-  })
-
-  it('the onboarding and the party popup still come first', async () => {
-    remember('user-a')
-    useAuth.setState({ ...SIGNED_IN, user: { ...A, needsOnboarding: true } })
-    await act(async () => root.render(<HomeGate />))
-    expect($('onboarding')).not.toBeNull()
-    expect($('chat-screen')).toBeNull()
-    await act(async () => root.unmount())
-    root = createRoot(host)
-    useAuth.setState({ ...SIGNED_IN, user: A, celebration: { status: 'off', usd: 0, tokens: 0 } })
-    await act(async () => root.render(<HomeGate />))
-    expect($('onboarding-done')).not.toBeNull()
-    expect($('chat-screen')).toBeNull()
-  })
-
-  it('any request the server refuses as access_pending forgets that person\'s approval', async () => {
-    remember('user-a')
-    signIn(A)
-    other = async () => json({ error: 'pending', code: 'access_pending', contact: { email: 'x@y.z' } }, 403)
+  it('a request the server refuses as access_pending fails as itself; the chat stays (there is no access page)', async () => {
+    useAuth.setState({ ...SIGNED_IN, user: { id: 'u', email: 'a@b.c', name: 'A', needsOnboarding: false } })
     await act(async () => root.render(<HomeGate />))
     await act(async () => {
       await expect(apiClient.get('/chat/jobs')).rejects.toMatchObject({ status: 403, code: 'access_pending' })
     })
-    expect($('access-pending')).not.toBeNull()
-    expect(localStorage.getItem(KEY)).toBeNull()
-  })
-
-  it('an access_pending refusal of a request made by the previous person does not touch the next one', async () => {
-    signIn(A)
-    let refuse!: (r: Response) => void
-    other = (url) => (url.endsWith('/chat/jobs') ? new Promise<Response>((resolve) => (refuse = resolve)) : Promise.resolve(json({})))
-    const request = apiClient.get('/chat/jobs').catch((e: unknown) => e)
-    useAuth.getState().logout()
-    remember('user-b')
-    signIn(B)
-    await act(async () => root.render(<HomeGate />))
     expect($('chat-screen')).not.toBeNull()
-    await act(async () => {
-      refuse(json({ error: 'pending', code: 'access_pending' }, 403))
-      await request
-    })
-    expect($('chat-screen')).not.toBeNull()
-    expect(useAccess.getState().status).toBe('approved')
-    expect(JSON.parse(localStorage.getItem(KEY)!).userId).toBe('user-b')
+    expect($('access-pending')).toBeNull()
   })
 })
 
