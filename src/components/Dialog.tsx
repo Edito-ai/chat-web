@@ -80,7 +80,10 @@ export function Dialog({
     return () => {
       document.removeEventListener('keydown', onKey, true)
       document.body.style.overflow = prevOverflow
-      const back = opener && opener.isConnected ? opener : document.querySelector<HTMLElement>(returnFocusTo)
+      // A removed programmatic trigger leaves body focused before this effect runs.
+      // Body is connected, but cannot restore meaningful keyboard focus.
+      const back = opener && opener.isConnected && opener !== document.body && opener !== document.documentElement
+        ? opener : document.querySelector<HTMLElement>(returnFocusTo)
       back?.focus()
     }
   }, [returnFocusTo])

@@ -14,6 +14,8 @@ import { markFreshStartDone } from '@/chat/freshStart'
 import { setHistoryApi } from '@/chat/history'
 import type { ChatJobWire } from '@/chat/chatApi'
 import type { ActivityEvent, ChatAssistantMessage, ChatMessage } from '@/chat/chatTypes'
+import { useLocale, type Locale } from '@/i18n'
+import { artifactFixture, ArtifactFixtureControls } from './artifactFixtures'
 
 const MIN = 60_000
 const iso = (msAgo: number) => new Date(Date.now() - msAgo).toISOString()
@@ -89,6 +91,7 @@ const b2Activity: ActivityEvent[] = [
 ]
 
 function seed(s: string) {
+  if (s === 'artifacts') return artifactFixture()
   const base = { projectId: 'proj', jobId: 'p-run', canFollowUp: false, videoIds: ['v'], attachments: [], busy: false, actionError: null, pollLostJobId: null }
   const prompt = 'Make a punchy 45-second reel with bold captions and fast cuts.'
   const done = asst({
@@ -176,9 +179,12 @@ function creditApi(s: string): Partial<AccountApi> {
 }
 
 /** Seeds the chat store + fake APIs so the logged-in screens can be looked at. Dev only. */
-export function PreviewClient({ scenario, open }: { scenario: string; open?: string }) {
+export function PreviewClient({ scenario, open, locale = 'en' }: { scenario: string; open?: string; locale?: Locale }) {
   const [ready, setReady] = useState(false)
   useEffect(() => {
+    let mounted = true
+    const previousLocale = useLocale.getState().locale
+    queueMicrotask(() => { if (mounted) useLocale.setState({ locale }) })
     stopPolling()
     setChatApi({
       createJob: async () => { throw new Error('preview') },
@@ -196,7 +202,7 @@ export function PreviewClient({ scenario, open }: { scenario: string; open?: str
     })
     const acct = isAccountScenario(scenario)
     const credit = CREDIT_SCENARIOS.includes(scenario)
-    setAccountApi(acct ? accountFixtureApi(scenario) : credit ? creditApi(scenario) : null)
+    setAccountApi(acct ? accountFixtureApi(scenario) : scenario === 'artifacts' ? accountFixtureApi('acct-free') : credit ? creditApi(scenario) : null)
     useAccount.getState().reset()
     markFreshStartDone() // the seeded chat is the point of the preview
     useAuth.setState({ status: 'authenticated', user: { id: 'preview', email: 'preview@example.com', name: 'Preview', isAdmin: acct } })
@@ -216,6 +222,8 @@ export function PreviewClient({ scenario, open }: { scenario: string; open?: str
     }
     window.addEventListener('pagehide', clean)
     return () => {
+      mounted = false
+      useLocale.setState({ locale: previousLocale })
       window.removeEventListener('pagehide', clean)
       clean()
       stopPolling()
@@ -224,6 +232,6 @@ export function PreviewClient({ scenario, open }: { scenario: string; open?: str
       setAccountApi(null)
       useAccount.getState().reset()
     }
-  }, [scenario, open])
-  return ready ? <ChatScreen /> : null
+  }, [scenario, open, locale])
+  return ready ? <><ChatScreen />{scenario === 'artifacts' && <ArtifactFixtureControls />}</> : null
 }

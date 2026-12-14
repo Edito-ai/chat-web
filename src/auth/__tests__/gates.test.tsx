@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act } from 'react'
+import { act, StrictMode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -10,8 +10,8 @@ vi.mock('../useSession', () => ({ useSession: () => useAuth.getState().status })
 
 import { HomeGate } from '@/app/HomeGate'
 import { LoginGate } from '@/app/LoginGate'
-import { useAccess } from '../access'
 import { useAuth } from '../authStore'
+import { apiClient } from '@/lib/apiClient'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -26,7 +26,6 @@ beforeEach(() => {
   host = document.createElement('div')
   document.body.appendChild(host)
   root = createRoot(host)
-  useAccess.setState({ status: 'approved', checked: true })
   vi.stubGlobal('fetch', async () => new Response('[]', { status: 200, headers: { 'content-type': 'application/json' } }))
 })
 afterEach(async () => {
@@ -43,8 +42,7 @@ describe('HomeGate', () => {
     expect($('onboarding')).toBeNull()
   })
 
-  it('shows the onboarding first to an account that never did it (before the access check, so finishing can approve it)', async () => {
-    useAccess.setState({ status: 'pending', checked: true })
+  it('shows the onboarding first to an account that never did it', async () => {
     useAuth.setState({ ...SIGNED_IN, user: { id: 'u', email: 'a@b.c', name: 'A', needsOnboarding: true } })
     await act(async () => root.render(<HomeGate />))
     expect($('onboarding')).not.toBeNull()
@@ -64,6 +62,39 @@ describe('HomeGate', () => {
     useAuth.setState({ status: 'unauthenticated', user: null, accessToken: null, refreshToken: null, pendingSignup: null, celebration: null })
     await act(async () => root.render(<HomeGate />))
     expect($('chat-screen')).not.toBeNull()
+  })
+})
+
+describe('HomeGate without the access page', () => {
+  const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+  let urls: string[]
+  beforeEach(() => {
+    urls = []
+    vi.stubGlobal('fetch', async (url: string) => {
+      urls.push(String(url))
+      return String(url).endsWith('/chat/jobs') ? json({ error: 'pending', code: 'access_pending' }, 403) : json([])
+    })
+  })
+  afterEach(() => {
+    useAuth.setState({ status: 'unauthenticated', user: null, accessToken: null, refreshToken: null, pendingSignup: null, celebration: null })
+  })
+
+  it('a signed-in person sees the chat at once: no Restoring screen, and /access is not asked', async () => {
+    useAuth.setState({ ...SIGNED_IN, user: { id: 'u', email: 'a@b.c', name: 'A', needsOnboarding: false } })
+    await act(async () => root.render(<StrictMode><HomeGate /></StrictMode>))
+    expect($('chat-screen')).not.toBeNull()
+    expect(host.textContent).not.toContain('Restoring your session')
+    expect(urls.some((u) => u.endsWith('/access'))).toBe(false)
+  })
+
+  it('a request the server refuses as access_pending fails as itself; the chat stays (there is no access page)', async () => {
+    useAuth.setState({ ...SIGNED_IN, user: { id: 'u', email: 'a@b.c', name: 'A', needsOnboarding: false } })
+    await act(async () => root.render(<HomeGate />))
+    await act(async () => {
+      await expect(apiClient.get('/chat/jobs')).rejects.toMatchObject({ status: 403, code: 'access_pending' })
+    })
+    expect($('chat-screen')).not.toBeNull()
+    expect($('access-pending')).toBeNull()
   })
 })
 

@@ -19,6 +19,7 @@ import { SHOWCASE } from './showcaseClips'
 import { BillingCard } from './BillingCard'
 import { SupportMenuHost } from '@/account/components/SupportMenu'
 import { useArtifactPanel } from './artifactStore'
+import { useArtifactHistory } from './useArtifactHistory'
 import { listArtifacts, opensByItself } from './artifacts'
 import { Composer } from './Composer'
 import { LibraryPage } from './LibraryPage'
@@ -71,6 +72,7 @@ function greetKey(d = new Date()): MessageKey {
 }
 
 export function ChatScreen() {
+  useArtifactHistory()
   const { t } = useT()
   const messages = useChat((s) => s.messages)
   const attachments = useChat((s) => s.attachments)
