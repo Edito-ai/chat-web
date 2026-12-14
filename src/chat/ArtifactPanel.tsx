@@ -107,7 +107,7 @@ export function ArtifactPanel({ artifacts }: { artifacts: readonly Artifact[] })
       className={clsx(
         'z-30 flex min-h-0 flex-col bg-surface-1 animate-fade-in',
         'fixed inset-0 pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)]',
-        'md:relative md:inset-auto md:w-[var(--panel-w)] md:max-w-[75%] md:shrink-0 md:border-l md:border-white/[0.08] md:p-0',
+        'xl:relative xl:inset-auto xl:w-[var(--panel-w)] xl:max-w-[75%] xl:shrink-0 xl:border-l xl:border-white/[0.08] xl:p-0',
       )}
     >
       <div
@@ -119,7 +119,7 @@ export function ArtifactPanel({ artifacts }: { artifacts: readonly Artifact[] })
         onPointerDown={size.onPointerDown}
         onKeyDown={size.onKeyDown}
         onDoubleClick={size.reset}
-        className="group absolute inset-y-0 -left-1 z-40 hidden w-2 cursor-col-resize touch-none md:block"
+        className="group absolute inset-y-0 -left-1 z-40 hidden w-2 cursor-col-resize touch-none xl:block"
       >
         <span className="absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-transparent transition-colors group-hover:bg-white/40 group-focus-visible:bg-white/60 group-active:bg-white/60" />
       </div>

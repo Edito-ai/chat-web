@@ -2,7 +2,7 @@
 
 import clsx from 'clsx'
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { ArrowLeft, ArrowRight, Check, Gift, Loader2, PartyPopper } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, Gift, Loader2, PartyPopper, Sparkles } from 'lucide-react'
 import { useT, type MessageKey } from '@/i18n'
 import { useAccount } from '@/account/accountStore'
 import { Button, InlineError } from '@/components/ui'
@@ -90,17 +90,17 @@ export function Onboarding() {
 
   return (
     <AuthShell wide>
-      <form onSubmit={(e) => void next(e)} className="space-y-5" noValidate data-testid="onboarding">
+      <form onSubmit={(e) => void next(e)} className="space-y-6" noValidate data-testid="onboarding">
         <div
           data-testid="onboarding-banner"
-          className="flex items-center gap-3 rounded-2xl border border-accent-line bg-accent/10 px-3.5 py-2.5"
+          className="flex items-center gap-3 rounded-2xl border border-white/15 bg-gradient-to-br from-white/10 to-white/[0.02] p-4"
         >
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white text-black">
-            <Gift size={17} aria-hidden />
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-white text-black shadow-[0_4px_20px_rgb(255_255_255/0.08)]">
+            <Gift size={21} strokeWidth={1.7} aria-hidden />
           </span>
           <span className="min-w-0">
-            <span className="block text-body font-semibold text-ink-0">{t('onb.banner.title')}</span>
-            <span className="block text-caption text-ink-3">{t('onb.banner.sub')}</span>
+            <span className="block text-[0.9375rem] font-semibold leading-snug tracking-[-0.01em] text-ink-0">{t('onb.banner.title')}</span>
+            <span className="mt-1 block text-label leading-relaxed text-ink-2">{t('onb.banner.sub')}</span>
           </span>
         </div>
 
@@ -252,7 +252,7 @@ export function Onboarding() {
               <ArrowLeft size={16} aria-hidden />
             </Button>
           )}
-          <Button type="submit" variant="primary" className="h-11 flex-1" disabled={!canNext} data-testid="onboarding-next">
+          <Button type="submit" variant="primary" className="h-auto min-h-12 flex-1 whitespace-normal rounded-xl px-4 py-3" disabled={!canNext} data-testid="onboarding-next">
             {loading ? <Loader2 size={14} className="animate-spin" aria-hidden /> : null}
             {step < 3 ? t('onb.continue') : t('onb.finish')}
             {!loading && step < 3 && <ArrowRight size={15} aria-hidden />}
@@ -322,21 +322,25 @@ function Celebration({ credit }: { credit: OnboardingCredit }) {
   }
   return (
     <AuthShell wide>
-      <Confetti />
-      <div data-testid="onboarding-done" className="animate-rise space-y-5 py-2 text-center">
-        <span className="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-white text-black">
-          <PartyPopper size={30} aria-hidden />
-        </span>
-        <div className="space-y-2">
-          <h1 className="font-display text-[1.5rem] font-bold leading-tight tracking-[-0.02em] text-ink-0">
+      {granted && <Confetti />}
+      <div data-testid="onboarding-done" className="relative animate-rise px-1 py-4 text-center sm:px-2 sm:py-6">
+        {granted && <div aria-hidden className="pointer-events-none absolute -inset-x-10 -top-14 h-64 bg-[radial-gradient(ellipse_at_top,rgba(181,22,42,0.20),transparent_70%)]" />}
+        <div aria-hidden className="relative mx-auto mb-6 grid h-24 w-24 place-items-center rounded-full border border-white/10 bg-gradient-to-b from-white/10 to-transparent">
+          <span className={clsx('grid h-16 w-16 place-items-center rounded-2xl', granted ? 'bg-white text-black shadow-[0_8px_32px_rgb(255_255_255/0.12)]' : 'bg-white/10 text-ink-0')}>
+            {granted ? <PartyPopper size={30} strokeWidth={1.6} /> : <Check size={30} strokeWidth={1.6} />}
+          </span>
+          {granted && <><Sparkles size={18} className="absolute -right-2 top-2 text-white/70" /><Sparkles size={12} className="absolute -left-1 bottom-3 text-white/40" /></>}
+        </div>
+        <div className="relative mx-auto max-w-sm space-y-3">
+          <h1 className="text-balance font-display text-[1.75rem] font-bold leading-tight tracking-[-0.025em] text-ink-0 sm:text-[2rem]">
             {granted ? t('onb.done.title.granted', { usd: credit.usd }) : t('onb.done.title')}
           </h1>
-          <p className="text-body text-ink-3">{t(body[credit.status], { usd: credit.usd })}</p>
+          <p className="mx-auto max-w-[34ch] text-body leading-relaxed text-ink-2">{t(body[credit.status], { usd: credit.usd })}</p>
         </div>
         <Button
           autoFocus
           variant="primary"
-          className="h-11 w-full"
+          className="relative mt-8 h-auto min-h-12 w-full whitespace-normal rounded-xl px-5 py-3 font-semibold"
           data-testid="onboarding-start"
           onClick={() => {
             // First time in: the chat opens straight into the product tour.
@@ -345,6 +349,7 @@ function Celebration({ credit }: { credit: OnboardingCredit }) {
           }}
         >
           {t('onb.done.start')}
+          <ArrowRight size={16} className="shrink-0" aria-hidden />
         </Button>
       </div>
     </AuthShell>

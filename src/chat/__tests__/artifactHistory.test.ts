@@ -9,7 +9,11 @@ class Browser extends EventTarget {
   index = 1
   traversals: number[] = []
   media = Object.assign(new EventTarget(), { matches: true })
-  matchMedia = () => this.media
+  width = 360
+  matchMedia = vi.fn((query: string) => {
+    this.media.matches = this.width <= Number(query.match(/max-width: (\d+)px/)?.[1])
+    return this.media
+  })
   history = {
     get state(): Record<string, unknown> { return browser.entries[browser.index].state },
     pushState: (state: Record<string, unknown>, _title: string, url?: string | URL | null) => {
@@ -32,7 +36,12 @@ class Browser extends EventTarget {
   }
   back() { this.traversals.push(-1); this.flush() }
   forward() { this.traversals.push(1); this.flush() }
-  resize(mobile: boolean) { this.media.matches = mobile; this.media.dispatchEvent(new Event('change')) }
+  resize(width: number | boolean) {
+    this.width = typeof width === 'boolean' ? (width ? 360 : 1440) : width
+    const query = this.matchMedia.mock.calls.at(-1)?.[0] ?? ''
+    this.media.matches = this.width <= Number(query.match(/max-width: (\d+)px/)?.[1])
+    this.media.dispatchEvent(new Event('change'))
+  }
 }
 
 let browser: Browser
@@ -50,6 +59,19 @@ beforeEach(() => {
 })
 
 describe('mobile artifact history ownership', () => {
+  it.each([360, 390, 768, 820, 1024, 1279])('Back/Forward and close own exactly one preview entry at %ipx', (width) => {
+    browser.resize(width)
+    open()
+    expect(marker()).toMatchObject({ chatId: 'chat-1', artifactId: 'video-1' })
+    browser.back()
+    expect(context.openId).toBeNull()
+    expect(browser.location.href).toBe('http://localhost/chat')
+    browser.forward()
+    expect(context.openId).toBe('video-1')
+    close(); browser.flush()
+    expect(browser.index).toBe(1)
+    expect(browser.entries).toHaveLength(3)
+  })
   it('adds one entry, preserving opaque Next/router and unrelated state', () => {
     open()
     controller.sync()
@@ -125,8 +147,8 @@ describe('mobile artifact history ownership', () => {
     expect(browser.index).toBe(1)
   })
 
-  it('leaves desktop open/close and Back behavior untouched', () => {
-    browser.resize(false); open()
+  it.each([1280, 1440])('leaves desktop open/close and Back behavior untouched at %ipx', (width) => {
+    browser.resize(width); open()
     expect(browser.entries).toHaveLength(2)
     close()
     expect(browser.traversals).toEqual([])
@@ -135,10 +157,10 @@ describe('mobile artifact history ownership', () => {
   })
 
   it('consumes the mobile entry on desktop resize, keeps the panel, and owns one entry on return', () => {
-    open(); browser.resize(false); browser.flush()
+    browser.resize(1279); open(); browser.resize(1280); browser.flush()
     expect(context.openId).toBe('video-1')
     expect(browser.index).toBe(1)
-    browser.resize(true)
+    browser.resize(1279)
     expect(browser.index).toBe(2)
     expect(browser.entries).toHaveLength(3)
   })

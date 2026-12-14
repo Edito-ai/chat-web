@@ -63,7 +63,7 @@ export function SoftwareBanner() {
       data-testid="software-banner"
       role="note"
       // same height and top as that button (it sits 4px below the header's middle)
-      className="relative top-1 ml-auto mr-[12.5rem] hidden h-11 min-w-0 shrink-0 items-center gap-1 rounded-full border border-white/10 bg-white/[0.04] pl-1 pr-1 md:flex xl:pl-4"
+      className="relative top-1 ml-auto mr-[12.5rem] hidden h-11 min-w-0 shrink-0 items-center gap-1 rounded-full border border-white/10 bg-white/[0.04] pl-1 pr-1 xl:flex xl:pl-4"
     >
       <p className="mr-2 hidden whitespace-nowrap text-label text-ink-3 xl:block">{t('software.banner')}</p>
       <a
