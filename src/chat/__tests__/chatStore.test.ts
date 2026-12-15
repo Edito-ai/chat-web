@@ -17,6 +17,7 @@ vi.mock('../probe', async (orig) => ({ ...(await orig<typeof import('../probe')>
 import { ApiError } from '@/lib/apiClient'
 import { useAuth } from '@/auth/authStore'
 import { setChatApi } from '../chatApi'
+import { httpHistoryApi, setHistoryApi } from '../history'
 import { MAX_POLL_FAILURES, POLL_MS, stopPolling, useChat } from '../chatStore'
 import type { ChatApi, ChatJobSnapshot } from '../chatTypes'
 
@@ -53,6 +54,7 @@ beforeEach(() => {
 afterEach(() => {
   stopPolling()
   setChatApi(null)
+  setHistoryApi(null)
   vi.useRealTimers()
 })
 
@@ -373,8 +375,10 @@ describe('chat store: resume after reload', () => {
   it('re-attaches to the in-flight job without creating another', async () => {
     const api = fakeApi(async (id) => complete(id))
     setChatApi(api)
+    setHistoryApi({ ...httpHistoryApi, list: async () => [], get: async () => ({ id: 'job-9', state: 'planning', turn: 1, title: 'go', turns: [] }) })
     useChat.setState({
       userId: 'u1',
+      jobId: 'job-9',
       projectId: 'proj-1',
       messages: [
         { id: 'u', role: 'user', text: 'go', attachments: [] },
@@ -391,13 +395,15 @@ describe('chat store: resume after reload', () => {
   it('refreshes the URL of the last finished video', async () => {
     const fresh = { videoUrl: 'https://x/fresh.mp4', downloadUrl: null, fileName: null }
     setChatApi(fakeApi(async (id) => ({ ...complete(id), result: fresh })))
+    setHistoryApi({ ...httpHistoryApi, get: async () => ({ id: 'job-9', state: 'complete', turn: 1, previewUrl: fresh.videoUrl, turns: [{ turn: 1, prompt: 'go', state: 'complete' }] }) })
     useChat.setState({
       userId: 'u1',
+      jobId: 'job-9',
       projectId: 'proj-1',
       messages: [{ id: 'a', role: 'assistant', jobId: 'job-9', turn: 1, reply: null, status: 'complete', stage: null, progress: 1, message: null, result, error: null }],
     })
     await useChat.getState().resume()
-    expect(useChat.getState().messages[0]).toMatchObject({ result: fresh })
+    expect(useChat.getState().messages.at(-1)).toMatchObject({ result: expect.objectContaining({ videoUrl: fresh.videoUrl }) })
   })
 
   it('drops a transcript that belongs to another account', async () => {

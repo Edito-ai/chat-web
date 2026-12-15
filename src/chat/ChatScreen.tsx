@@ -21,6 +21,7 @@ import { SupportMenuHost } from '@/account/components/SupportMenu'
 import { useArtifactPanel } from './artifactStore'
 import { useArtifactHistory } from './useArtifactHistory'
 import { listArtifacts, opensByItself } from './artifacts'
+import { ConversationSkeleton } from '@/components/ChatSkeleton'
 import { Composer } from './Composer'
 import { LibraryPage } from './LibraryPage'
 import { Sidebar } from './Sidebar'
@@ -81,7 +82,9 @@ export function ChatScreen() {
   const reelJob = useChat((s) => s.reelJob)
   const reelPictures = useChat((s) => s.reelPictures)
   const placementJobId = useChat((s) => s.placementJobId)
-  const busy = useChat((s) => s.busy)
+  const operationBusy = useChat((s) => s.busy)
+  const loadingJobId = useChat((s) => s.loadingJobId)
+  const busy = operationBusy || loadingJobId !== null
   const actionError = useChat((s) => s.actionError)
   const lostJobId = useChat((s) => s.pollLostJobId)
   const history = useChat((s) => s.history)
@@ -149,23 +152,25 @@ export function ChatScreen() {
   const openId = useArtifactPanel((s) => s.openId)
   const latest = artifacts[artifacts.length - 1] ?? null
   const latestKey = latest ? `${latest.id}:${latest.kind}` : ''
-  const seenKey = useRef<{ job: string | null; key: string }>({ job: null, key: '' })
+  const seenKey = useRef<{ job: string | null; key: string; loading: boolean }>({ job: null, key: '', loading: false })
   // A new thing (a finished video, a look or frames waiting for a choice) opens by itself. Switching to another chat does not
   // open its old things, and closes the panel.
   useEffect(() => {
     const prev = seenKey.current
-    seenKey.current = { job: currentJobId, key: latestKey }
+    seenKey.current = { job: currentJobId, key: latestKey, loading: loadingJobId !== null }
     if (prev.job !== currentJobId) {
       useArtifactPanel.getState().close()
       return
     }
+    // Details arriving for a selection/refresh are existing artifacts, not newly generated results.
+    if (loadingJobId !== null || prev.loading) return
     if (latest && latestKey !== prev.key && opensByItself(latest.kind)) useArtifactPanel.getState().open(latest.id)
-  }, [currentJobId, latestKey, latest])
+  }, [currentJobId, latestKey, latest, loadingJobId])
   // the open thing went away (a new chat, a delete): shut the panel
   useEffect(() => {
     if (openId && !artifactById.has(openId)) useArtifactPanel.getState().close()
   }, [openId, artifactById])
-  const empty = messages.length === 0
+  const empty = messages.length === 0 && currentJobId === null
   const library = view === 'library'
   const hasVideo = lastCompleted(messages) !== null
   const uploading = attachments.some((a) => a.state === 'uploading') || pictures.some((p) => p.state === 'uploading')
@@ -177,11 +182,16 @@ export function ChatScreen() {
 
   // Opening the app always starts a NEW chat. The previous one (even a job still running) stays in the sidebar:
   // open it from there. Once per page load, so a re-render or a sign-in later in the session never wipes a chat.
+  const initialized = useRef(false)
   useEffect(() => {
     if (!signedIn) return
-    if (takeFreshStart()) startFresh()
+    if (!initialized.current) {
+      initialized.current = true
+      if (takeFreshStart()) startFresh()
+      else if ((performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type === 'reload') void useChat.getState().resume()
+    }
     void loadHistory()
-  }, [startFresh, loadHistory, signedIn])
+  }, [startFresh, loadHistory, signedIn, user?.id])
 
   useEffect(() => {
     try {
@@ -264,6 +274,7 @@ export function ChatScreen() {
     setDrawer(false)
     setView('chat')
     setProblem(null)
+    setText('')
     void openJob(jobId)
   }
 
@@ -279,7 +290,7 @@ export function ChatScreen() {
       restoring={authStatus === 'restoring'}
       activeJobId={currentJobId}
       now={now}
-      disabled={busy}
+      disabled={operationBusy}
       onNew={startNew}
       onLibrary={() => {
         setDrawer(false)
@@ -315,18 +326,18 @@ export function ChatScreen() {
       onDrop={onDrop}
     >
       {/* The desktop app's top bar (logo only here: the editor switch and window buttons belong to the app window). */}
-      <div className="hidden h-11 shrink-0 items-center border-b border-line bg-surface-0 px-3 md:flex">
+      <div className="hidden h-11 shrink-0 items-center border-b border-line bg-surface-0 px-3 xl:flex">
         <Logo size={24} />
       </div>
       <div className="flex min-h-0 flex-1">
       {/* Desktop rail */}
-      <aside className={clsx('hidden w-[17.5rem] shrink-0 border-r border-white/[0.08] md:block', railHidden && 'md:hidden')}>
+      <aside className={clsx('hidden w-[17.5rem] shrink-0 border-r border-white/[0.08] xl:block', railHidden && 'xl:hidden')}>
         {renderSidebar(false)}
       </aside>
 
       {/* Mobile drawer */}
       {drawerOpen && (
-        <div className="fixed inset-0 z-40 md:hidden">
+        <div className="fixed inset-0 z-40 xl:hidden">
           <button
             type="button"
             aria-label={t('nav.close')}
@@ -362,7 +373,7 @@ export function ChatScreen() {
             icon={Menu}
             aria-label={t('nav.open')}
             onClick={() => setDrawer(true)}
-            className="md:hidden"
+            className="xl:hidden"
           />
           {railHidden && (
             <IconButton
@@ -370,31 +381,31 @@ export function ChatScreen() {
               icon={PanelLeftOpen}
               aria-label={t('nav.expand')}
               onClick={() => setCollapsedPersist(false)}
-              className="hidden md:inline-flex"
+              className="hidden xl:inline-flex"
             />
           )}
           {railHidden && signedIn && (
-            <span className="hidden md:inline-flex">
+            <span className="hidden xl:inline-flex">
               <BillingCard compact />
             </span>
           )}
-          <span className="md:hidden">
+          <span className="xl:hidden">
             <Logo size={24} />
           </span>
-          <h1 className="hidden min-w-0 flex-1 truncate text-body font-medium text-ink-2 md:block md:pl-1">{t(library ? 'nav.library' : 'chat.title')}</h1>
+          <h1 className="hidden min-w-0 flex-1 truncate text-body font-medium text-ink-2 xl:block xl:pl-1">{t(library ? 'nav.library' : 'chat.title')}</h1>
           <Button
             data-testid="chat-new"
             variant="ghost"
             icon={SquarePen}
             disabled={busy}
             onClick={startNew}
-            className={clsx(!railHidden && 'md:hidden')}
+            className={clsx(!railHidden && 'xl:hidden')}
           >
             <span className="hidden sm:inline">{t('chat.new')}</span>
             <span className="sr-only sm:hidden">{t('chat.new')}</span>
           </Button>
           {signedIn ? null : authStatus === 'unauthenticated' ? (
-            <div className="ml-auto mr-12 flex shrink-0 items-center gap-1 sm:gap-2 md:ml-0 md:mr-0">
+            <div className="ml-auto mr-12 flex shrink-0 items-center gap-1 sm:gap-2 xl:ml-0 xl:mr-0">
               <Button data-testid="chat-login" variant="ghost" onClick={() => router.push('/login')}>
                 {t('auth.loginShort')}
               </Button>
@@ -419,9 +430,9 @@ export function ChatScreen() {
         )}
 
         {!library && !empty && (
-          <div ref={logRef} onScroll={onLogScroll} className="scroll-thin min-h-0 flex-1 overflow-y-auto">
+          <div ref={logRef} onScroll={onLogScroll} aria-busy={loadingJobId !== null} className="scroll-thin min-h-0 flex-1 overflow-y-auto">
             <div className="mx-auto min-h-full w-full max-w-3xl px-4 py-4">
-              <ol data-testid="chat-log" role="log" aria-label={t('chat.log.aria')} className="space-y-6 pb-4">
+              {loadingJobId !== null ? <ConversationSkeleton /> : <ol data-testid="chat-log" role="log" aria-label={t('chat.log.aria')} className="space-y-6 pb-4">
                 {messages.map((m, i) => (
                   <Bubble
                     key={m.id}
@@ -433,7 +444,7 @@ export function ChatScreen() {
                     onRetry={m.id === lastAssistantId && !running && !remote && !busy && signedIn ? () => void retryTurn(m.id) : undefined}
                   />
                 ))}
-              </ol>
+              </ol>}
               <div ref={endRef} />
             </div>
           </div>
@@ -445,7 +456,7 @@ export function ChatScreen() {
           data-centered={empty}
           className={clsx(
             'px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2 sm:px-4',
-            library ? 'hidden' : empty ? 'scroll-thin flex min-h-0 flex-1 flex-col overflow-y-auto md:pb-[5vh] [@media(max-height:739px)]:!pb-2' : 'shrink-0',
+            library ? 'hidden' : empty ? 'scroll-thin flex min-h-0 flex-1 flex-col overflow-y-auto xl:pb-[5vh] [@media(max-height:739px)]:!pb-2' : 'shrink-0',
           )}
         >
           <div className={clsx('mx-auto w-full max-w-3xl space-y-2', empty && 'my-auto')}>

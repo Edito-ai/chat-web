@@ -6,12 +6,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const replace = vi.fn()
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace, push: vi.fn() }) }))
 vi.mock('@/chat/ChatScreen', () => ({ ChatScreen: () => <div data-testid="chat-screen" /> }))
-vi.mock('../useSession', () => ({ useSession: () => useAuth.getState().status }))
+vi.mock('../useSession', () => ({ useSession: () => useAuth((s) => s.status) }))
 
 import { HomeGate } from '@/app/HomeGate'
 import { LoginGate } from '@/app/LoginGate'
 import { useAuth } from '../authStore'
 import { apiClient } from '@/lib/apiClient'
+import { useLocale } from '@/i18n'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -22,6 +23,7 @@ const PENDING = { signupToken: 'a.' + btoa(JSON.stringify({ exp: Math.floor(Date
 const SIGNED_IN = { status: 'authenticated' as const, accessToken: 't', refreshToken: 'r', pendingSignup: null, celebration: null }
 
 beforeEach(() => {
+  useLocale.setState({ locale: 'en' })
   replace.mockClear()
   host = document.createElement('div')
   document.body.appendChild(host)
@@ -35,6 +37,21 @@ afterEach(async () => {
 })
 
 describe('HomeGate', () => {
+  it.each(['en', 'hi'] as const)('holds cached chat behind a neutral boundary until onboarding recovery resolves (%s)', async (locale) => {
+    useLocale.setState({ locale })
+    useAuth.setState({ ...SIGNED_IN, status: 'restoring', user: { id: 'u', email: 'a@b.c', name: 'A', needsOnboarding: true } })
+    await act(async () => root.render(<HomeGate />))
+    expect($('chat-screen')).toBeNull()
+    expect($('onboarding')).toBeNull()
+    expect(host.querySelector('[aria-busy="true"]')).not.toBeNull()
+    expect(host.textContent).toBe('')
+    expect($('session-skeleton')).not.toBeNull()
+    expect(host.querySelector('button, input, textarea, a')).toBeNull()
+    await act(async () => { useAuth.setState({ status: 'authenticated' }) })
+    expect($('onboarding')).not.toBeNull()
+    expect($('session-skeleton')).toBeNull()
+    expect($('chat-screen')).toBeNull()
+  })
   it('shows the chat to a signed-in person who has done the onboarding', async () => {
     useAuth.setState({ ...SIGNED_IN, user: { id: 'u', email: 'a@b.c', name: 'A', needsOnboarding: false } })
     await act(async () => root.render(<HomeGate />))
@@ -99,6 +116,22 @@ describe('HomeGate without the access page', () => {
 })
 
 describe('LoginGate', () => {
+  it.each([
+    ['login', 'en'], ['signup', 'en'], ['login', 'hi'], ['signup', 'hi'],
+  ] as const)('%s recovery and redirect have no visible Restoring text (%s)', async (initialMode, locale) => {
+    useLocale.setState({ locale })
+    useAuth.setState({ ...SIGNED_IN, status: 'restoring', user: { id: 'u', email: 'a@b.c', name: 'A' } })
+    await act(async () => root.render(<LoginGate initialMode={initialMode} />))
+    expect(host.textContent).toBe('')
+    expect($('session-skeleton')).not.toBeNull()
+    expect(host.querySelector('button, input, textarea, a')).toBeNull()
+    expect(replace).not.toHaveBeenCalled()
+    await act(async () => { useAuth.setState({ status: 'authenticated' }) })
+    expect(host.textContent).toBe('')
+    expect($('session-skeleton')).not.toBeNull()
+    expect(host.querySelector('button, input, textarea, a')).toBeNull()
+    expect(replace).toHaveBeenCalledWith('/')
+  })
   it('a confirmed address with no account goes to the onboarding, not back to the chat', async () => {
     useAuth.setState({ status: 'unauthenticated', user: null, accessToken: null, refreshToken: null, pendingSignup: PENDING, celebration: null })
     await act(async () => root.render(<LoginGate />))

@@ -91,7 +91,7 @@ function RowMenu({
         onClick={() => setOpen((v) => !v)}
         className={clsx(
           'grid h-8 w-8 shrink-0 place-items-center rounded-md text-ink-3 transition-opacity hover:bg-white/[0.08] hover:text-ink-0',
-          open ? 'opacity-100' : 'opacity-100 md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100',
+          open ? 'opacity-100' : 'opacity-100 xl:opacity-0 xl:group-hover:opacity-100 xl:focus-visible:opacity-100',
         )}
       >
         <MoreHorizontal size={16} aria-hidden />
@@ -210,12 +210,12 @@ export function Sidebar({ items, loadState, signedIn, restoring, activeJobId, no
             data-testid="chat-new-side"
             disabled={disabled}
             onClick={onNew}
-            className="group flex h-11 min-w-0 flex-1 items-center gap-3 rounded-lg px-2.5 text-body font-medium text-ink-0 transition-colors hover:bg-white/[0.06] disabled:opacity-40 md:h-9"
+            className="group flex h-11 min-w-0 flex-1 items-center gap-3 rounded-lg px-2.5 text-body font-medium text-ink-0 transition-colors hover:bg-white/[0.06] disabled:opacity-40 xl:h-9"
           >
             <SquarePen size={17} strokeWidth={1.75} aria-hidden className="text-ink-1 group-hover:text-ink-0" />
             {t('chat.new')}
           </button>
-          <IconButton icon={drawer ? X : PanelLeftClose} aria-label={t(drawer ? 'nav.close' : 'nav.collapse')} onClick={onClose} className="h-10 w-10 shrink-0 md:h-8 md:w-8" />
+          <IconButton icon={drawer ? X : PanelLeftClose} aria-label={t(drawer ? 'nav.close' : 'nav.collapse')} onClick={onClose} className="h-10 w-10 shrink-0 xl:h-8 xl:w-8" />
         </div>
         {signedIn && (
           <button
@@ -224,7 +224,7 @@ export function Sidebar({ items, loadState, signedIn, restoring, activeJobId, no
             aria-current={libraryActive ? 'page' : undefined}
             onClick={onLibrary}
             className={clsx(
-              'group flex h-11 w-full items-center gap-3 rounded-lg px-2.5 text-body font-medium transition-colors md:h-9',
+              'group flex h-11 w-full items-center gap-3 rounded-lg px-2.5 text-body font-medium transition-colors xl:h-9',
               libraryActive ? 'bg-white/[0.08] text-ink-0' : 'text-ink-0 hover:bg-white/[0.06]',
             )}
           >
@@ -276,7 +276,7 @@ export function Sidebar({ items, loadState, signedIn, restoring, activeJobId, no
                         disabled={disabled}
                         onClick={() => onOpen(item.jobId)}
                         className={clsx(
-                          'flex min-h-[44px] min-w-0 flex-1 items-center gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors disabled:opacity-50 md:min-h-[36px] md:px-2 md:py-1.5',
+                          'flex min-h-[44px] min-w-0 flex-1 items-center gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors disabled:opacity-50 xl:min-h-[36px] xl:px-2 xl:py-1.5',
                           current ? 'bg-white/[0.08] text-ink-0' : 'text-ink-1 hover:bg-white/[0.05] hover:text-ink-0',
                         )}
                       >

@@ -2,11 +2,11 @@
 
 import { useEffect } from 'react'
 import { useRouter } from 'next/navigation'
+import { ChatSkeleton } from '@/components/ChatSkeleton'
 import { useSession } from '@/auth/useSession'
 import { AuthScreen } from '@/auth/AuthScreen'
 import { useAuth } from '@/auth/authStore'
 import { Onboarding } from '@/auth/Onboarding'
-import { Restoring } from '@/components/Restoring'
 
 /**
  * /login: Google or an emailed code, then (for a new person) the onboarding screen that creates the account. A session goes
@@ -22,5 +22,5 @@ export function LoginGate({ initialMode = 'login' }: { initialMode?: 'login' | '
   }, [status, celebrating, router])
   if (pending && status !== 'authenticated') return <Onboarding />
   if (celebrating && status === 'authenticated') return <Onboarding />
-  return status === 'unauthenticated' ? <AuthScreen initialMode={initialMode} /> : <Restoring />
+  return status === 'unauthenticated' ? <AuthScreen initialMode={initialMode} /> : <ChatSkeleton />
 }

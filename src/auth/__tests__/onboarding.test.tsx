@@ -5,7 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Onboarding } from '../Onboarding'
 import { useAuth } from '../authStore'
 import { checkPhone, EMPTY_FORM, parseFollowers, stepProblem, toPayload, toggle, type OnboardingForm } from '../onboardingForm'
-import { translate } from '@/i18n'
+import { translate, useLocale, type MessageKey } from '@/i18n'
+import { useTour } from '@/tour/tourStore'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -93,6 +94,7 @@ const flush = () => act(async () => void (await Promise.resolve()))
 const NEW = { signupToken: 'a'.repeat(10) + '.' + btoa(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 3000 })) + '.sig', email: 'new@user.com', name: 'Asha K', via: 'google' as const }
 
 beforeEach(() => {
+  useLocale.setState({ locale: 'en' })
   localStorage.clear()
   calls = []
   host = document.createElement('div')
@@ -110,6 +112,8 @@ afterEach(async () => {
   await act(async () => root.unmount())
   host.remove()
   vi.unstubAllGlobals()
+  useLocale.setState({ locale: 'en' })
+  useTour.setState({ queued: false })
 })
 
 const mount = async () => {
@@ -247,5 +251,23 @@ describe('the onboarding screen of an account that already exists', () => {
     expect(useAuth.getState().user).toMatchObject({ needsOnboarding: false, phone: '••••••5670' })
     expect($('onboarding-done')!.textContent).toContain(translate('en', 'onb.done.phoneUsed'))
     expect($('onboarding-done')!.textContent).not.toContain('$1 credit is unlocked')
+  })
+})
+
+describe.each(['en', 'hi'] as const)('credit completion outcomes (%s)', (locale) => {
+  const bodies: Record<'granted' | 'already_claimed' | 'phone_in_use' | 'off', MessageKey> = {
+    granted: 'onb.done.granted', already_claimed: 'onb.done.already', phone_in_use: 'onb.done.phoneUsed', off: 'onb.done.off',
+  }
+  it.each(['granted', 'already_claimed', 'phone_in_use', 'off'] as const)('%s preserves its message and entry to chat; only a new grant celebrates', async (status) => {
+    useLocale.setState({ locale })
+    useTour.setState({ queued: false })
+    useAuth.setState({ status: 'authenticated', pendingSignup: null, user: { id: 'u', email: 'a@b.c', name: 'A' }, celebration: { status, usd: status === 'granted' ? 1 : 0, tokens: status === 'granted' ? 1000000 : 0 } })
+    await mount()
+    expect($('onboarding-done')!.textContent).toContain(translate(locale, bodies[status], { usd: status === 'granted' ? 1 : 0 }))
+    expect(host.querySelector('h1')!.textContent).toBe(translate(locale, status === 'granted' ? 'onb.done.title.granted' : 'onb.done.title', { usd: 1 }))
+    expect($('confetti') !== null).toBe(status === 'granted')
+    await press($('onboarding-start'))
+    expect(useAuth.getState().celebration).toBeNull()
+    expect(useTour.getState().queued).toBe(true)
   })
 })
