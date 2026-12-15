@@ -1,5 +1,6 @@
 'use client'
 
+import { ChatSkeleton } from '@/components/ChatSkeleton'
 import { useSession } from '@/auth/useSession'
 import { useAuth } from '@/auth/authStore'
 import { Onboarding } from '@/auth/Onboarding'
@@ -14,7 +15,7 @@ export function HomeGate() {
   // An account that never did the onboarding (or has no phone yet) does it once, before anything else.
   const needsOnboarding = useAuth((s) => s.user?.needsOnboarding === true)
   const celebrating = useAuth((s) => s.celebration !== null)
-  if (status === 'restoring') return <main aria-busy="true" className="min-h-full bg-surface-0" />
+  if (status === 'restoring') return <ChatSkeleton />
   if (signedIn && (needsOnboarding || celebrating)) return <Onboarding />
   return <ChatScreen />
 }

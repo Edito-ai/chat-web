@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react'
 import { useRouter } from 'next/navigation'
+import { ChatSkeleton } from '@/components/ChatSkeleton'
 import { useSession } from '@/auth/useSession'
 import { AuthScreen } from '@/auth/AuthScreen'
 import { useAuth } from '@/auth/authStore'
@@ -21,5 +22,5 @@ export function LoginGate({ initialMode = 'login' }: { initialMode?: 'login' | '
   }, [status, celebrating, router])
   if (pending && status !== 'authenticated') return <Onboarding />
   if (celebrating && status === 'authenticated') return <Onboarding />
-  return status === 'unauthenticated' ? <AuthScreen initialMode={initialMode} /> : <main aria-busy="true" className="min-h-full bg-surface-0" />
+  return status === 'unauthenticated' ? <AuthScreen initialMode={initialMode} /> : <ChatSkeleton />
 }

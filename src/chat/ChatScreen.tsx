@@ -21,6 +21,7 @@ import { SupportMenuHost } from '@/account/components/SupportMenu'
 import { useArtifactPanel } from './artifactStore'
 import { useArtifactHistory } from './useArtifactHistory'
 import { listArtifacts, opensByItself } from './artifacts'
+import { ConversationSkeleton } from '@/components/ChatSkeleton'
 import { Composer } from './Composer'
 import { LibraryPage } from './LibraryPage'
 import { Sidebar } from './Sidebar'
@@ -431,7 +432,7 @@ export function ChatScreen() {
         {!library && !empty && (
           <div ref={logRef} onScroll={onLogScroll} aria-busy={loadingJobId !== null} className="scroll-thin min-h-0 flex-1 overflow-y-auto">
             <div className="mx-auto min-h-full w-full max-w-3xl px-4 py-4">
-              <ol data-testid="chat-log" role="log" aria-label={t('chat.log.aria')} className="space-y-6 pb-4">
+              {loadingJobId !== null ? <ConversationSkeleton /> : <ol data-testid="chat-log" role="log" aria-label={t('chat.log.aria')} className="space-y-6 pb-4">
                 {messages.map((m, i) => (
                   <Bubble
                     key={m.id}
@@ -443,7 +444,7 @@ export function ChatScreen() {
                     onRetry={m.id === lastAssistantId && !running && !remote && !busy && signedIn ? () => void retryTurn(m.id) : undefined}
                   />
                 ))}
-              </ol>
+              </ol>}
               <div ref={endRef} />
             </div>
           </div>
