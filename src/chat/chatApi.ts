@@ -366,6 +366,16 @@ export async function sendFeedback(
   await apiClient.post(`${jobPath(jobId)}/feedback`, { turn, rating, reason, tags })
 }
 
+/** Should this person get the one-time star question now? The server knows (a finished edit, never asked before). */
+export async function getStarsDue(): Promise<boolean> {
+  return ((await apiClient.get('/chat/stars')) as { ask?: boolean }).ask === true
+}
+
+/** Their answer, 1 to 5, with what they did not like; `null` = closed without one (they are not asked again either way). */
+export async function sendStars(stars: number | null, reasons: string[] = []): Promise<void> {
+  await apiClient.post('/chat/stars', { stars, reasons })
+}
+
 /** The person pressed Download on a finished turn (a quiet signal; a failure never matters). */
 export function sendDownloaded(jobId: string, turn: number): void {
   void apiClient.post(`${jobPath(jobId)}/downloaded`, { turn }).catch(() => undefined)

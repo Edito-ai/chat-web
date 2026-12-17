@@ -32,7 +32,8 @@ import { SoftwareNeededError } from './uploadLimits'
 import { TID } from './testIds'
 import { isSubscriptionRequired } from '@/account/lib/freeCredit'
 import { ProductTour } from '@/tour/ProductTour'
-import { PluginAnnouncement } from '@/announce/PluginAnnouncement'
+import { SoftwareAnnouncement } from '@/announce/SoftwareAnnouncement'
+import { StarFeedback } from '@/announce/StarFeedback'
 import { useAutoStartTour } from '@/tour/useAutoStartTour'
 import { useTour, useTourWants } from '@/tour/tourStore'
 
@@ -566,7 +567,8 @@ export function ChatScreen() {
       <HelpLauncher />
       <SupportMenuHost />
       <ProductTour />
-      <PluginAnnouncement />
+      <SoftwareAnnouncement />
+      <StarFeedback />
 
       {dragging && (
         <div className="pointer-events-none absolute inset-0 z-50 grid place-items-center bg-surface-0/80 font-display text-heading text-ink-0 backdrop-blur-sm">
