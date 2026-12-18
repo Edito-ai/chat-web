@@ -15,6 +15,8 @@ import { useHelp } from '../helpStore'
 import { launchCheckout } from '../lib/checkout'
 import { formatPrice, nothingBuyable, planCards, type PlanCard } from '../lib/planCards'
 import { RazorpayUnavailableError } from '../lib/planCheckout'
+import { ManagerCard } from './ManagerCard'
+import { PlanCompare } from './PlanCompare'
 import { payPlan, type InlineOutcome } from '../services/planPayment'
 
 /** The app's plans dialog is set in Inter; the chat around it is not. */
@@ -233,10 +235,47 @@ function PricingContent() {
   const subs = cards.filter((c): c is Extract<PlanCard, { kind: 'subscription' }> => c.kind === 'subscription')
   const enterprise = cards.find((c): c is Extract<PlanCard, { kind: 'enterprise' }> => c.kind === 'enterprise')
   const payg = cards.find((c): c is Extract<PlanCard, { kind: 'payg' }> => c.kind === 'payg')
+  const showPayg = payg !== undefined && payg.packs.some((p) => p.packId !== null || nothingBuyable(cards))
   const currentCard = subs.find((c) => c.planId !== null && c.planId === current) ?? null
   const renewsOn = entitlement?.expiresAt ? new Date(entitlement.expiresAt) : null
   const renewText = renewsOn && !Number.isNaN(renewsOn.getTime()) ? new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', year: 'numeric' }).format(renewsOn) : null
   const canCancel = entitlement?.kind === 'monthly' && currentCard !== null && !cancelled
+
+  const planHead = (c: (typeof subs)[number]) => {
+    const isCurrent = c.planId !== null && current === c.planId
+    const move = !currentCard ? 'choose' : c.price < currentCard.price ? 'switchTo' : 'upgradeTo'
+    return (
+      <div className="flex flex-col items-center gap-2">
+        <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
+          <span className="text-title font-medium text-ink-0">{c.name}</span>
+          {(isCurrent || (c.popular && !currentCard)) && (
+            <span className={clsx('hidden whitespace-nowrap rounded-full px-2 py-0.5 text-caption font-semibold sm:inline', isCurrent ? 'bg-brand text-white' : 'bg-ink-0 text-surface-0')}>
+              {t(isCurrent ? 'pricing.yours' : 'pricing.popular')}
+            </span>
+          )}
+        </div>
+        <div className="text-heading font-semibold tabular-nums text-ink-0 sm:text-display">
+          {formatPrice(c.price, c.currency)}
+          <span className="text-label font-normal text-ink-3">{t('pricing.perMonth')}</span>
+        </div>
+        {c.planId !== null && (
+          <PlanButton
+            variant={!isCurrent && (currentCard ? move === 'upgradeTo' : c.popular) ? 'primary' : 'secondary'}
+            className="!h-9 w-full !px-1.5"
+            aria-label={isCurrent ? t('pricing.current') : t(`pricing.${move}`, { name: c.name })}
+            disabled={isCurrent || pending !== null}
+            data-testid={`billing-plan-buy-${c.id}`}
+            onClick={() => void buyPlan(c.id, c.planId!, c.name, c.price, c.currency)}
+          >
+            {pending === c.id ? <Loader2 size={13} className="animate-spin" /> : t(isCurrent ? 'pricing.current' : `pricing.${move}.short`)}
+          </PlanButton>
+        )}
+      </div>
+    )
+  }
+  const compared = subs.flatMap((c) =>
+    c.limits ? [{ id: c.id, name: c.name, limits: c.limits, highlight: currentCard ? c === currentCard : c.popular, head: planHead(c) }] : [],
+  )
 
   return (
     <div data-testid="billing-plans" className="space-y-4">
@@ -264,76 +303,40 @@ function PricingContent() {
         </div>
       )}
 
-      <div className={clsx('grid gap-3', subs.length >= 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2')}>
-        {subs.map((c) => {
-          const isCurrent = c.planId !== null && current === c.planId
-          const switchKind = currentCard && !isCurrent ? (c.price < currentCard.price ? 'down' : 'up') : null
-          return (
-            <div
-              key={c.id}
-              data-testid={`billing-plan-${c.id}`}
-              className={clsx(
-                'relative flex flex-col gap-3 rounded-2xl border bg-surface-2 p-4',
-                isCurrent ? 'border-brand ring-1 ring-brand/60 shadow-lift' : c.popular ? 'border-ink-2 shadow-lift' : 'border-line',
-              )}
-            >
-              {isCurrent ? (
-                <span className="absolute -top-2.5 left-4 flex items-center gap-1 rounded-full bg-brand px-2 py-0.5 text-caption font-semibold text-white">
-                  <Check size={11} strokeWidth={3} aria-hidden /> {t('pricing.current')}
-                </span>
-              ) : c.popular && (
-                <span className="absolute -top-2.5 left-4 rounded-full bg-ink-0 px-2 py-0.5 text-caption font-semibold text-surface-0">
-                  {t('pricing.popular')}
-                </span>
-              )}
-              <div>
-                <div className="text-title font-medium text-ink-0">{c.name}</div>
-                <p className="mt-1 text-label text-ink-3">{t(`pricing.${c.id as 'starter' | 'pro' | 'studio'}.blurb`)}</p>
-              </div>
-              <div className="text-heading font-semibold text-ink-0">
-                {formatPrice(c.price, c.currency)}
-                <span className="text-label font-normal text-ink-3">{t('pricing.perMonth')}</span>
-              </div>
-              {c.features.length > 0 && (
-                <ul className="space-y-1">
-                  {c.features.map((f) => (
-                    <li key={f} className="flex items-center gap-2 text-label text-ink-2">
-                      <Check size={13} strokeWidth={2} className="shrink-0 text-ink-3" aria-hidden /> {f}
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {c.planId !== null && (
-                <PlanButton
-                  variant={c.popular && !isCurrent ? 'primary' : 'secondary'}
-                  className="!mt-auto !h-9 w-full"
-                  disabled={isCurrent || pending !== null}
-                  data-testid={`billing-plan-buy-${c.id}`}
-                  onClick={() => void buyPlan(c.id, c.planId!, c.name, c.price, c.currency)}
-                >
-                  {pending === c.id ? <Loader2 size={13} className="animate-spin" /> : isCurrent ? t('pricing.current') : switchKind === 'down' ? t('pricing.switchTo', { name: c.name }) : switchKind === 'up' ? t('pricing.upgradeTo', { name: c.name }) : t('pricing.choose', { name: c.name })}
-                </PlanButton>
-              )}
+      {compared.length === subs.length ? (
+        <>
+          <PlanCompare plans={compared} />
+          <p className="px-2 text-center text-label text-ink-3 sm:hidden">
+            {t('pricing.every')}: {t('pricing.every.list')}
+          </p>
+        </>
+      ) : (
+        // a backend that does not send what the plans include: names, prices and buttons only
+        <div className="grid gap-3 sm:grid-cols-3">
+          {subs.map((c) => (
+            <div key={c.id} data-testid={`billing-plan-${c.id}`} className="rounded-2xl border border-line bg-surface-2 p-4">
+              {planHead(c)}
             </div>
-          )
-        })}
-      </div>
+          ))}
+        </div>
+      )}
 
-      <div className="grid gap-3 sm:grid-cols-2">
+      <ManagerCard />
+
+      <div className={clsx('grid gap-3', showPayg && 'sm:grid-cols-2')}>
         {enterprise && (
-          <div data-testid="billing-plan-enterprise" className="flex flex-col gap-3 rounded-2xl border border-line bg-surface-2 p-4">
-            <div className="flex items-center gap-2">
-              <Building2 size={15} strokeWidth={1.75} className="text-ink-2" aria-hidden />
-              <span className="text-title font-medium text-ink-0">{enterprise.name}</span>
+          <div data-testid="billing-plan-enterprise" className="flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-surface-2 p-4">
+            <Building2 size={17} strokeWidth={1.75} className="shrink-0 text-ink-2" aria-hidden />
+            <div className="min-w-[12rem] flex-1">
+              <p className="text-body font-medium text-ink-0">{enterprise.name}</p>
+              <p className="text-label text-ink-3">{t('pricing.enterprise.blurb')}</p>
             </div>
-            <p className="text-label text-ink-3">{t('pricing.enterprise.blurb')}</p>
-            <div className="text-heading font-semibold text-ink-0">{t('pricing.enterprise.price')}</div>
-            <PlanButton variant="secondary" className="!mt-auto !h-9 w-full" data-testid="billing-talk-to-sales" onClick={() => talkToSales()}>
+            <PlanButton variant="secondary" className="!h-9" data-testid="billing-talk-to-sales" onClick={() => talkToSales()}>
               {t('pricing.enterprise.cta')}
             </PlanButton>
           </div>
         )}
-        {payg && (
+        {showPayg && (
           <div data-testid="billing-plan-payg" className="flex flex-col gap-3 rounded-2xl border border-line bg-surface-2 p-4">
             <div className="flex items-center gap-2">
               <Zap size={15} strokeWidth={1.75} className="text-ink-2" aria-hidden />

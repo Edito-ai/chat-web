@@ -17,6 +17,7 @@ export const realAccountApi = {
   cardVerifyConfirm: billing.confirmCardVerify,
   openCardCheckout,
   plans: billing.fetchPlans,
+  myPlan: billing.fetchMyPlan,
   planCheckout: billing.createPlanCheckout,
   openPlanCheckout,
   planConfirm: billing.confirmPlanPayment,

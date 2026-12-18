@@ -1,10 +1,11 @@
 import type { Entitlement } from '../types'
+import type { PlanLimits } from './planFeatures'
 
 /**
  * The plans dialog's cards, built from what the backend says it sells.
  *
- * Wire shape of `GET /billing/plans` (camelCase, like every billing route). The backend does NOT serve this route yet:
- * until it does, `fetchPlans()` returns `null` and every card below is a LAYOUT FALLBACK only: shown, but with no
+ * Wire shape of `GET /billing/plans` (camelCase, like every billing route). On a backend
+ * without this route `fetchPlans()` returns `null` and every card below is a LAYOUT FALLBACK only: shown, but with no
  * buy button, because a price or plan id the backend never sent must not reach checkout.
  *
  * - `kind: 'subscription'`: a monthly plan, bought through `POST /billing/checkout-session { tier: id, provider }`.
@@ -23,6 +24,8 @@ export interface BackendPlan {
   popular?: boolean
   /** Short selling points, already translated by the backend or empty. */
   features?: string[]
+  /** What the plan includes, as the backend enforces it. Absent on an older backend. */
+  limits?: PlanLimits
 }
 
 export type PlanCardId = 'starter' | 'pro' | 'studio' | 'enterprise' | 'payg'
@@ -43,6 +46,7 @@ export type PlanCard =
       currency: string
       popular: boolean
       features: string[]
+      limits: PlanLimits | null
       /** The backend plan id to check out, or null: shown for layout only, cannot be bought. */
       planId: string | null
     }
@@ -87,9 +91,10 @@ export function planCards(plans: BackendPlan[] | null): PlanCard[] {
           currency: real.currency ?? FALLBACK_CURRENCY,
           popular: real.popular ?? f.popular,
           features: real.features ?? [],
+          limits: real.limits ?? null,
           planId: real.id,
         }
-      : { kind: 'subscription' as const, id: f.id, name: f.name, price: f.price, currency: FALLBACK_CURRENCY, popular: f.popular, features: [], planId: null }
+      : { kind: 'subscription' as const, id: f.id, name: f.name, price: f.price, currency: FALLBACK_CURRENCY, popular: f.popular, features: [], limits: null, planId: null }
   })
 
   // The backend sells something: show only what it sells (a preview price next to real ones is misleading).

@@ -1,5 +1,6 @@
 import type { AccountApi } from '@/account/accountApi'
 import type { Entitlement, SubscriptionInfo, SubscriptionUsage, TokenUsage } from '@/account/types'
+import type { PlanLimits } from '@/account/lib/planFeatures'
 
 /** Mock account data for /dev/preview. Money calls never reach any backend: they throw. */
 
@@ -87,6 +88,11 @@ Welcome to **Edito**. By using the service you agree to these terms.
 <script>alert('never rendered as HTML')</script>
 `
 
+/** What the backend sends for each plan (backend2 `b2/billing_prices.py`). */
+const STARTER: PlanLimits = { tokens: 15e6, atOnce: 1, storageGb: 10, templates: 1, motionSeconds: 30, seats: 1, uhd: false, drama: false, review: false, webhooks: false, priority: false, manager: false }
+const PRO: PlanLimits = { ...STARTER, tokens: 40e6, atOnce: 2, storageGb: 100, templates: null, motionSeconds: null, seats: 2, uhd: true, drama: true, review: true }
+export const LIMITS = { starter: STARTER, creator: PRO, studio: { ...PRO, tokens: 100e6, atOnce: 5, storageGb: 500, seats: 5, webhooks: true, priority: true, manager: true } }
+
 export function accountFixtureApi(s: AccountScenario): Partial<AccountApi> {
   const f = fixture(s)
   const blocked = async (): Promise<never> => {
@@ -104,10 +110,15 @@ export function accountFixtureApi(s: AccountScenario): Partial<AccountApi> {
         ? { id: 'wp', status: 'active', currency: 'INR', totalAmount: 1500, startedAt: iso(-3 * day), expiresAt: iso(4 * day), lastPaymentError: null, createdAt: iso(-3 * day), isActive: true }
         : null,
     plans: async () => [
-      { id: 'starter', kind: 'subscription', name: 'Starter', price: 15, currency: 'USD', interval: 'month', popular: false },
-      { id: 'creator', kind: 'subscription', name: 'Pro', price: 29, currency: 'USD', interval: 'month', popular: true },
-      { id: 'studio', kind: 'subscription', name: 'Studio', price: 59, currency: 'USD', interval: 'month', popular: false },
+      { id: 'starter', kind: 'subscription', name: 'Starter', price: 15, currency: 'USD', interval: 'month', popular: false, limits: LIMITS.starter },
+      { id: 'creator', kind: 'subscription', name: 'Pro', price: 29, currency: 'USD', interval: 'month', popular: true, limits: LIMITS.creator },
+      { id: 'studio', kind: 'subscription', name: 'Studio', price: 59, currency: 'USD', interval: 'month', popular: false, limits: LIMITS.studio },
     ],
+    myPlan: async () => {
+      const tier = f.entitlement?.tier as keyof typeof LIMITS | undefined
+      if (!tier || !LIMITS[tier]) return null
+      return { tier, name: null, oldTerms: false, limits: LIMITS[tier], manager: tier === 'studio' ? { name: null, email: 'hello@trybroll.com', phone: '8595851170' } : null }
+    },
     planCheckout: blocked,
     topUp: blocked,
     weeklySync: blocked,

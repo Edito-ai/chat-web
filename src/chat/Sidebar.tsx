@@ -313,8 +313,8 @@ export function Sidebar({ items, loadState, signedIn, restoring, activeJobId, no
             <MessageCircleHeart size={18} strokeWidth={1.9} aria-hidden />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block text-body font-medium text-ink-0">{t('nav.help')}</span>
-            <span className="block truncate text-caption text-ink-3">{t('nav.help.sub')}</span>
+            <span className="block text-body font-medium text-ink-0">{t('pricing.manager.short')}</span>
+            <span className="block truncate text-caption text-ink-3">{t('pricing.manager.ways')}</span>
           </span>
         </button>
       </div>

@@ -2,6 +2,7 @@ import { ApiError, apiClient } from '@/lib/apiClient'
 import type { BackendPlan } from '../lib/planCards'
 import { debugCountryHeaders } from './weeklyPass'
 import type {
+  MyPlan,
   BillingTier,
   CardVerifyOrder,
   CardVerifyPayment,
@@ -101,6 +102,17 @@ export async function createCheckoutSession(tier: BillingTier): Promise<string> 
 export async function startFreeTrial(deviceFingerprint: string, devicePlatform: 'web' | 'electron'): Promise<string> {
   const res = await apiClient.post('/billing/trial/checkout-session', { deviceFingerprint, devicePlatform })
   return String(res?.url ?? '')
+}
+
+/** `null` when the backend has no such route. */
+export async function fetchMyPlan(): Promise<MyPlan | null> {
+  try {
+    const res = (await apiClient.get('/billing/plan')) as MyPlan | null
+    return res?.limits ? res : null
+  } catch (e) {
+    if (e instanceof ApiError && (e.status === 404 || e.status === 405)) return null
+    throw e
+  }
 }
 
 /** `GET /billing/plans`: what the backend sells. `null` when it has no such route (the cards are then a preview, no buy buttons). */

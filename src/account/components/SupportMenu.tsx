@@ -1,7 +1,7 @@
 'use client'
 
 import clsx from 'clsx'
-import { Bug, CalendarClock, LifeBuoy, Lightbulb, type LucideIcon } from 'lucide-react'
+import { Bug, CalendarClock, LifeBuoy, Lightbulb, Mail, MessageSquare, type LucideIcon } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { useAuth } from '@/auth/authStore'
@@ -9,6 +9,8 @@ import { Dialog } from '@/components/Dialog'
 import { Button, InlineError } from '@/components/ui'
 import { useT, type MessageKey } from '@/i18n'
 import { accountApi } from '../accountApi'
+import { useAccount } from '../accountStore'
+import { managerLinks, openMail, openWhatsApp, TEAM_CONTACT } from '../lib/manager'
 import { useHelp, type SupportFlow } from '../helpStore'
 import { MEETING_TOPICS, buildFeatureTicket, buildMeetingTicket, type MeetingTopic } from '../lib/supportTickets'
 import { browserTimezone, isFutureSlot } from '../lib/ticketPayload'
@@ -19,12 +21,16 @@ import { FeedbackForm } from './HelpDialog'
 const THANKS_MS = 1800
 const FIELD = 'w-full rounded-lg bg-black/30 px-2.5 text-label text-ink-0 outline-none ring-1 ring-line focus:ring-line-strong'
 
-/** The sidebar's Help popover: schedule a meeting, report a bug, suggest a feature, help center. Opens beside the rail. */
+/** The sidebar's "Dedicated manager" popover: email, WhatsApp, a meeting (Studio: with its own manager, else with our team), then the bug
+ *  and feature forms and the help center. Opens beside the rail. */
 function HelpPopover({ at }: { at: { x: number; y: number } }) {
   const { t } = useT()
   const close = useHelp((s) => s.closeMenu)
   const openFlow = useHelp((s) => s.openFlow)
   const show = useHelp((s) => s.show)
+  const manager = useAccount((s) => s.plan?.manager ?? null)
+  const contact = manager ?? TEAM_CONTACT
+  const links = managerLinks(contact, t('pricing.manager.subject'))
   const ref = useRef<HTMLDivElement>(null)
   const [pos, setPos] = useState({ left: at.x, top: at.y })
 
@@ -59,8 +65,10 @@ function HelpPopover({ at }: { at: { x: number; y: number } }) {
   }
 
   const items: { id: string; Icon: LucideIcon; label: string; sub?: string; accent?: boolean; separator?: boolean; run: () => void }[] = [
-    { id: 'meeting', Icon: CalendarClock, label: t('support.menu.meeting'), sub: t('support.menu.meeting.desc'), accent: true, run: () => openFlow('meeting') },
-    { id: 'bug', Icon: Bug, label: t('support.menu.bug'), sub: t('support.menu.bug.desc'), run: () => openFlow('bug') },
+    { id: 'manager-email', Icon: Mail, label: t('pricing.manager.email'), sub: contact.email, run: () => openMail(links.email) },
+    ...(links.whatsapp ? [{ id: 'manager-whatsapp', Icon: MessageSquare, label: t('pricing.manager.whatsapp'), sub: contact.phone, run: () => openWhatsApp(links.whatsapp!) }] : []),
+    { id: 'meeting', Icon: CalendarClock, label: t('pricing.manager.meet'), sub: t('support.menu.meeting.desc'), accent: true, run: () => openFlow('meeting') },
+    { id: 'bug', Icon: Bug, label: t('support.menu.bug'), sub: t('support.menu.bug.desc'), separator: true, run: () => openFlow('bug') },
     { id: 'feature', Icon: Lightbulb, label: t('support.menu.feature'), sub: t('support.menu.feature.desc'), run: () => openFlow('feature') },
     { id: 'center', Icon: LifeBuoy, label: t('support.menu.helpCenter'), separator: true, run: () => show('faq') },
   ]
@@ -70,7 +78,7 @@ function HelpPopover({ at }: { at: { x: number; y: number } }) {
       <div
         ref={ref}
         role="menu"
-        aria-label={t('support.menu.title')}
+        aria-label={t('pricing.manager.short')}
         data-testid="support-menu"
         onMouseDown={(e) => e.stopPropagation()}
         onKeyDown={onKeyDown}
@@ -78,8 +86,8 @@ function HelpPopover({ at }: { at: { x: number; y: number } }) {
         className="absolute w-[19rem] max-w-[calc(100vw-1rem)] animate-fade-in overflow-hidden rounded-2xl border border-white/15 bg-surface-2 p-2 shadow-lift"
       >
         <div role="presentation" className="px-2.5 pb-2 pt-1.5">
-          <p className="text-title font-semibold text-ink-0">{t('support.menu.header')}</p>
-          <p className="mt-0.5 text-label text-ink-3">{t('support.menu.headerSub')}</p>
+          <p className="text-title font-semibold text-ink-0">{manager?.name ?? t('pricing.manager.short')}</p>
+          <p className="mt-0.5 text-label text-ink-3">{t(manager?.name ? 'pricing.manager.title' : manager ? 'pricing.manager.team' : 'pricing.manager.others')}</p>
         </div>
         {items.map(({ id, Icon, label, sub, accent, separator, run }) => (
           <div key={id} role="none">

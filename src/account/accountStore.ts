@@ -3,7 +3,7 @@ import { accountApi } from './accountApi'
 import { clearDismissed, readDismissed, writeDismissed, type CreditLoad } from './lib/freeCredit'
 import { CheckoutDismissed } from './lib/razorpayCheckout'
 import { userMessage } from '@/lib/friendlyError'
-import type { CardVerifyStatus, Entitlement, FreeCreditStatus, TokenUsage } from './types'
+import type { CardVerifyStatus, Entitlement, FreeCreditStatus, MyPlan, TokenUsage } from './types'
 
 export type AccountDialog = 'usage' | 'billing' | 'help' | 'legal'
 export type HelpTab = 'faq' | 'bug' | 'feature' | 'call'
@@ -19,6 +19,8 @@ const NO_CLAIM: CardClaim = { phase: 'idle', result: null, error: null }
 
 interface AccountState {
   entitlement: Entitlement | null
+  /** What that plan includes, and Studio's manager. Null = not known (or an older backend): everything works without it. */
+  plan: MyPlan | null
   /** The token allowance (a plan's, or the starter credit); read with the plan so the profile menu can show the credit left. */
   tokenUsage: TokenUsage | null
   /** `loading` only until the first answer; a later failed refresh keeps the plan we already know. */
@@ -52,6 +54,7 @@ interface AccountState {
 
 export const useAccount = create<AccountState>()((set, get) => ({
   entitlement: null,
+  plan: null,
   tokenUsage: null,
   status: 'idle',
   dialog: null,
@@ -105,6 +108,7 @@ export const useAccount = create<AccountState>()((set, get) => ({
     if (get().status !== 'loaded') set({ status: 'loading' })
     try {
       set({ entitlement: await accountApi().entitlement(), status: 'loaded' })
+      accountApi().myPlan().then((plan) => set({ plan })).catch(() => undefined)
       accountApi().tokenUsage().then((tokenUsage) => set({ tokenUsage })).catch(() => undefined) // the badge works without it
     } catch {
       set((s) => ({ status: s.status === 'loaded' ? 'loaded' : 'error' }))
@@ -127,5 +131,5 @@ export const useAccount = create<AccountState>()((set, get) => ({
   },
   openDialog: (dialog, opts) => set({ dialog, helpTab: opts?.tab ?? 'faq' }),
   closeDialog: () => set({ dialog: null }),
-  reset: () => set({ entitlement: null, tokenUsage: null, status: 'idle', dialog: null, credit: null, creditLoad: 'idle', creditDismissed: false, cardVerify: null, cardVerifyLoad: 'idle', cardClaim: NO_CLAIM }),
+  reset: () => set({ entitlement: null, plan: null, tokenUsage: null, status: 'idle', dialog: null, credit: null, creditLoad: 'idle', creditDismissed: false, cardVerify: null, cardVerifyLoad: 'idle', cardClaim: NO_CLAIM }),
 }))

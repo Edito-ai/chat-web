@@ -1,6 +1,8 @@
 /** Wire shapes of the backend billing / support / legal routes (camelCase on the wire). */
 
-export type BillingTier = 'creator' | 'studio'
+import type { PlanLimits } from './lib/planFeatures'
+
+export type BillingTier = 'starter' | 'creator' | 'studio'
 
 export interface Entitlement {
   kind: 'weekly' | 'monthly'
@@ -155,3 +157,12 @@ export interface PlanPayment {
 }
 
 export type PaymentResultStatus = 'pending' | 'success' | 'failed' | 'cancelled' | 'expired' | 'not_found'
+
+/** `GET /billing/plan`: what the account's plan includes now. `manager` is Studio's; its `name` is null until someone is named. */
+export interface MyPlan {
+  tier: string | null
+  name: string | null
+  oldTerms: boolean
+  limits: PlanLimits
+  manager: { name: string | null; email: string; phone: string } | null
+}
