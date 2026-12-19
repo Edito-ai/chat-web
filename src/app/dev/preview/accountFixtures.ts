@@ -126,6 +126,7 @@ export function accountFixtureApi(s: AccountScenario): Partial<AccountApi> {
     trial: blocked,
     weeklyOrder: blocked,
     cancel: blocked,
+    cancelAutoPay: blocked,
     legalList: async () => docs,
     legalDoc: async (slug: string) => ({ ...(docs.find((d) => d.slug === slug) ?? docs[0]!), markdown }),
     createTicket: async () => ({ id: 't1', reference: 'SUP-PREVIEW' }),

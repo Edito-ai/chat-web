@@ -151,3 +151,9 @@ export async function cancelSubscription(): Promise<SubscriptionInfo> {
   const res = await apiClient.post('/billing/subscription/cancel')
   return res.subscription as SubscriptionInfo
 }
+
+/** `POST /billing/razorpay/autopay/cancel`: no more charges; the plan stays active until `currentPeriodEnd`. Safe to repeat. */
+export async function cancelAutoPay(): Promise<SubscriptionInfo> {
+  const res = await apiClient.post('/billing/razorpay/autopay/cancel')
+  return res.subscription as SubscriptionInfo
+}
