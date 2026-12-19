@@ -18,6 +18,7 @@ import { RazorpayUnavailableError } from '../lib/planCheckout'
 import { ManagerCard } from './ManagerCard'
 import { PlanCompare } from './PlanCompare'
 import { payPlan, type InlineOutcome } from '../services/planPayment'
+import type { SubscriptionInfo } from '../types'
 
 /** The app's plans dialog is set in Inter; the chat around it is not. */
 const FONT = { fontFamily: "'Inter Variable', 'Noto Sans Devanagari', 'Segoe UI', system-ui, sans-serif" }
@@ -36,7 +37,7 @@ function PlanButton({ className, ...props }: ComponentProps<typeof Button>) {
   )
 }
 
-/** "Cancel your subscription?" over the plans. Starts on Keep, so a stray Enter does no harm. */
+/** "Cancel AutoPay?" over the plans. Starts on Keep, so a stray Enter does no harm. */
 function ConfirmCancel({ onKeep, onConfirm }: { onKeep: () => void; onConfirm: () => void }) {
   const { t } = useT()
   const titleId = useId()
@@ -122,7 +123,11 @@ function PricingContent() {
   const [error, setError] = useState<unknown>(null)
   const [confirming, setConfirming] = useState(false)
   const [cancelling, setCancelling] = useState(false)
-  const [cancelled, setCancelled] = useState(false)
+  /** The monthly subscription behind the plan: whether AutoPay is still on (`cancelAtPeriodEnd`). */
+  const [sub, setSub] = useState<SubscriptionInfo | null>(null)
+  const monthly = entitlement?.kind === 'monthly' && !entitlement.isTrial ? entitlement.tier : null
+  /** One cancel request at a time, even for two clicks before React re-renders. */
+  const cancelBusy = useRef(false)
 
   const loadPlans = () => {
     setLoad({ state: 'loading' })
@@ -141,6 +146,19 @@ function PricingContent() {
     window.addEventListener('focus', onFocus)
     return () => window.removeEventListener('focus', onFocus)
   }, [refreshEntitlement])
+
+  useEffect(() => {
+    setSub(null)
+    if (!monthly) return
+    let live = true
+    accountApi()
+      .subscription()
+      .then((r) => live && setSub(r.subscription))
+      .catch(() => undefined) // no AutoPay button without it
+    return () => {
+      live = false
+    }
+  }, [monthly])
 
   const talkToSales = () => {
     closeDialog()
@@ -170,19 +188,21 @@ function PricingContent() {
     }
   }
 
-  /** Stops the monthly subscription right away (asked first), then refreshes the plan. */
+  /** Turns AutoPay off (asked first): no more charges, the plan stays on until the paid period ends. */
   const cancelPlan = async () => {
+    if (cancelBusy.current) return
+    cancelBusy.current = true
     setConfirming(false)
     setCancelling(true)
     setError(null)
     try {
-      await accountApi().cancel()
+      setSub(await accountApi().cancelAutoPay())
       trackBillingEvent('subscription_cancel', { plan: entitlement?.tier ?? 'unknown' })
-      setCancelled(true)
       await refreshEntitlement()
     } catch (e) {
       setError(e)
     } finally {
+      cancelBusy.current = false
       setCancelling(false)
     }
   }
@@ -201,10 +221,7 @@ function PricingContent() {
       if (outcome === 'success') trackBillingEvent('purchase', { plan: planId, value: price, currency, provider: 'razorpay' })
       else if (outcome === 'pending') trackBillingEvent('payment_pending', { plan: planId })
       else trackBillingEvent('payment_failed', { plan: planId, outcome })
-      if (outcome === 'success' || outcome === 'pending') {
-        setCancelled(false)
-        void refreshEntitlement()
-      }
+      if (outcome === 'success' || outcome === 'pending') void refreshEntitlement()
     } catch (e) {
       if (e instanceof RazorpayUnavailableError && e.hostedUrl) {
         try {
@@ -239,7 +256,9 @@ function PricingContent() {
   const currentCard = subs.find((c) => c.planId !== null && c.planId === current) ?? null
   const renewsOn = entitlement?.expiresAt ? new Date(entitlement.expiresAt) : null
   const renewText = renewsOn && !Number.isNaN(renewsOn.getTime()) ? new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', year: 'numeric' }).format(renewsOn) : null
-  const canCancel = entitlement?.kind === 'monthly' && currentCard !== null && !cancelled
+  const subActive = currentCard !== null && sub?.status === 'active' && sub.tier === current
+  const canCancel = subActive && !sub.cancelAtPeriodEnd
+  const autoPayOff = subActive && sub.cancelAtPeriodEnd
 
   const planHead = (c: (typeof subs)[number]) => {
     const isCurrent = c.planId !== null && current === c.planId
@@ -378,9 +397,9 @@ function PricingContent() {
           </button>
         </div>
       )}
-      {cancelled && (
+      {autoPayOff && (
         <p role="status" data-testid="billing-cancelled" className="text-center text-label text-ink-2">
-          {t('pricing.cancelled')}
+          {renewText ? t('pricing.cancelled', { plan: currentCard.name, date: renewText }) : t('pricing.cancelledNoDate', { plan: currentCard.name })}
         </p>
       )}
 

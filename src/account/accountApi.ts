@@ -26,6 +26,7 @@ export const realAccountApi = {
   checkout: billing.createCheckoutSession,
   trial: billing.startFreeTrial,
   cancel: billing.cancelSubscription,
+  cancelAutoPay: billing.cancelAutoPay,
   weeklyPricing: weekly.fetchWeeklyPassPricing,
   weeklyOrder: weekly.createWeeklyPassOrder,
   weeklyStatus: weekly.fetchWeeklyPass,

@@ -61,6 +61,80 @@ describe('the plans', () => {
   })
 })
 
+describe('Cancel AutoPay', () => {
+  const studio = accountFixtureApi('acct-exceeded') // an active Studio month, AutoPay on
+  const off = async () => {
+    const s = (await studio.subscription!()).subscription!
+    return { ...s, cancelAtPeriodEnd: true }
+  }
+
+  it('asks first, stops future payments and keeps the paid plan on the screen', async () => {
+    const cancelAutoPay = vi.fn(off)
+    setAccountApi({ ...studio, cancelAutoPay })
+    await draw(<PricingDialog />)
+    await act(async () => byId('billing-cancel-plan')!.click())
+    expect(byId('billing-cancel-confirm')!.textContent).toContain('until the end of the period you have already paid for')
+    expect(cancelAutoPay).not.toHaveBeenCalled()
+    await act(async () => byId('billing-cancel-yes')!.click())
+    expect(cancelAutoPay).toHaveBeenCalledTimes(1)
+    expect(byId('billing-cancel-plan')).toBeNull()
+    expect(byId('billing-cancelled')!.textContent).toMatch(/AutoPay is off\. Studio stays active until \S+/)
+    expect(byId('billing-current-summary')!.textContent).toContain('Studio')
+  })
+
+  it('sends one request for a double click', async () => {
+    let done!: () => void
+    const cancelAutoPay = vi.fn(() => new Promise<Awaited<ReturnType<typeof off>>>((ok) => (done = () => void off().then(ok))))
+    setAccountApi({ ...studio, cancelAutoPay })
+    await draw(<PricingDialog />)
+    await act(async () => byId('billing-cancel-plan')!.click())
+    const yes = byId('billing-cancel-yes')!
+    await act(async () => {
+      yes.click()
+      yes.click()
+    })
+    expect(byId('billing-cancel-plan')!.hasAttribute('disabled')).toBe(true)
+    await act(async () => done())
+    expect(cancelAutoPay).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps AutoPay on when the person changes their mind or the request fails', async () => {
+    const cancelAutoPay = vi.fn(async () => {
+      throw new Error('The payment provider rejected this request.')
+    })
+    setAccountApi({ ...studio, cancelAutoPay })
+    await draw(<PricingDialog />)
+    await act(async () => byId('billing-cancel-plan')!.click())
+    await act(async () => button('Keep AutoPay').click())
+    expect(byId('billing-cancel-confirm')).toBeNull()
+    expect(cancelAutoPay).not.toHaveBeenCalled()
+    await act(async () => byId('billing-cancel-plan')!.click())
+    await act(async () => byId('billing-cancel-yes')!.click())
+    expect(document.querySelector('[role="alert"]')).not.toBeNull()
+    expect(byId('billing-cancel-plan')).not.toBeNull()
+    expect(byId('billing-cancelled')).toBeNull()
+  })
+
+  it('says AutoPay is off when the dialog is opened again', async () => {
+    setAccountApi(accountFixtureApi('acct-cancelend'))
+    await draw(<PricingDialog />)
+    expect(byId('billing-cancel-plan')).toBeNull()
+    expect(byId('billing-cancelled')!.textContent).toContain('AutoPay is off. Pro stays active until')
+  })
+
+  it('is not offered without an active paid month', async () => {
+    for (const s of ['acct-free', 'acct-weekly', 'acct-trial', 'acct-failed'] as const) {
+      setAccountApi(accountFixtureApi(s))
+      useAccount.getState().reset()
+      await draw(<PricingDialog />)
+      expect(byId('billing-plans'), s).not.toBeNull()
+      expect(byId('billing-cancel-plan'), s).toBeNull()
+      await act(async () => root.unmount())
+      root = createRoot(host)
+    }
+  })
+})
+
 describe('the dedicated manager menu', () => {
   const open = async () => {
     await draw(<SupportMenuHost />)
