@@ -19,8 +19,21 @@ export interface ActivityEvent {
   endedAt: number | null
 }
 
+export interface CaptionReview {
+  score: number | null
+  layout_score: number | null
+  remaining: { at: number; note: string }[]
+  captions: {
+    checked: number
+    words: number
+    flags: { at: number; word: string; reason: 'audio' | 'name' }[]
+    changes: { at: number; word: string; to: string }[]
+  }
+}
+
 /** What the edit saw in the footage before editing, and the before / after frame sheets (backend2). */
 export interface ChatAnalysis {
+  captionReview?: CaptionReview
   seen: { peopleMax: number; mainItem: string; items: string[]; text: string[]; places: string[] } | null
   beforeSheet: string | null
   /** The final look, drawn from the plan while the video renders. */

@@ -68,7 +68,11 @@ export interface ChatJobWire {
     beforeSheet?: string | null
     plannedSheet?: string | null
     afterSheet?: string | null
-    review?: { summary?: string | null; problems?: { scene?: string; problems?: string[]; note?: string }[] } | null
+    review?: {
+      summary?: string | null
+      problems?: { scene?: string; problems?: string[]; note?: string }[]
+      directorReview?: Partial<NonNullable<ChatAnalysis['captionReview']>>
+    } | null
   } | null
   /** Templates on offer right now (backend2). */
   lookChoice?: {
@@ -128,7 +132,26 @@ export function toAnalysis(raw: ChatJobWire['analysis']): ChatAnalysis | null {
   if (!raw) return null
   const str = (v: unknown) => (typeof v === 'string' && v ? v : null)
   const s = raw.seen
+  const review = raw.review?.directorReview
+  const c = review?.captions
+  const score = (n?: number | null) => typeof n === 'number' && n >= 0 && n <= 100 ? n : null
+  const valid = (item: { at: number; word: string }) => Number.isFinite(item?.at) && item.at >= 0 && !!str(item.word)
+  let captionReview: ChatAnalysis['captionReview']
+  if (c && Number.isInteger(c.words) && c.words > 0 && Number.isInteger(c.checked) && c.checked >= 0 && c.checked <= c.words
+      && Array.isArray(c.flags) && Array.isArray(c.changes)) {
+    captionReview = {
+      score: c.checked ? score(review?.score) : null, layout_score: score(review?.layout_score),
+      remaining: Array.isArray(review?.remaining)
+        ? review.remaining.filter(x => Number.isFinite(x?.at) && x.at >= 0 && str(x.note)) : [],
+      captions: {
+        checked: c.checked, words: c.words,
+        flags: c.flags.filter(x => valid(x) && (x.reason === 'name' || x.reason === 'audio')),
+        changes: c.changes.filter(x => valid(x) && str(x.to)),
+      },
+    }
+  }
   return {
+    ...(captionReview && { captionReview }),
     seen: s
       ? {
           peopleMax: typeof s.people_max === 'number' ? s.people_max : 0,

@@ -102,6 +102,7 @@ export function ResultCard({ msg }: { msg: ChatAssistantMessage & { result: NonN
   const { notIncluded } = splitReply(msg.reply)
   const [duration, setDuration] = useState<number | null>(null)
   const player = useRef<HTMLVideoElement>(null)
+  const review = msg.analysis?.captionReview
   const resume = useRef<{ time: number; play: boolean } | null>(null)
   const [originalFor, setOriginalFor] = useState<string | null>(null)
   const preview = result.musicPreview
@@ -150,6 +151,37 @@ export function ResultCard({ msg }: { msg: ChatAssistantMessage & { result: NonN
         }}
         className="mx-auto block max-h-[70vh] w-auto max-w-full rounded-xl bg-black"
       />
+
+      {review && (
+        <details className="rounded-xl border border-ink-4/20 px-3 py-2 text-label text-ink-2">
+          <summary className="cursor-pointer font-medium text-ink-1">
+            {t('chat.checks.title')} · {review.score === null ? t('chat.checks.unscored') : t('chat.checks.clear', { score: review.score })}
+            {review.captions.flags.length > 0 && <span className="text-warning"> · {t('chat.checks.review', { count: review.captions.flags.length })}</span>}
+          </summary>
+          <p className="mt-2 text-caption text-ink-3">
+            {review.layout_score !== null && <>{t('chat.checks.layout', { score: review.layout_score })} · </>}
+            {t('chat.checks.audio', { checked: review.captions.checked, words: review.captions.words })}
+          </p>
+          <ul className="mt-1 max-h-52 overflow-y-auto">
+            {[...review.captions.flags, ...review.captions.changes, ...review.remaining].sort((a, b) => a.at - b.at).map((item, i) => (
+              <li key={i}>
+                <button type="button" className="flex w-full items-baseline gap-3 py-1.5 text-left hover:text-ink-0"
+                  onClick={() => {
+                    const video = player.current
+                    if (!video) return
+                    video.currentTime = Math.max(0, item.at - 0.7)
+                    void video.play().catch(() => undefined)
+                  }}>
+                  <span className="font-mono text-caption tabular-nums text-ink-3">{item.at.toFixed(2)}s</span>
+                  <span>{'note' in item ? item.note : 'to' in item ? <>{item.word} → <strong>{item.to}</strong></>
+                    : t(item.reason === 'name' ? 'chat.checks.name' : 'chat.checks.listen', { word: item.word })}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          {review.captions.flags.length > 0 && <p className="mt-2 text-caption text-ink-3">{t('chat.checks.hint')}</p>}
+        </details>
+      )}
 
       {notIncluded.length > 0 && (
         <div data-testid="chat-not-included" className="space-y-1.5">
