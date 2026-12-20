@@ -38,6 +38,7 @@ export interface MusicUpload {
 }
 
 export interface MusicState {
+  previewFirst?: boolean
   /** The edit is finished, so the music may be changed now. */
   canChange: boolean
   current: MusicCurrent
@@ -71,6 +72,7 @@ export function toMusicState(raw: any): MusicState {
   const max = num(vol.max, 0.4)
   return {
     canChange: raw?.canChange === true,
+    previewFirst: raw?.previewFirst === true,
     current: {
       enabled: cur.enabled === true,
       kind: str(cur.kind),

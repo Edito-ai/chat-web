@@ -33,6 +33,7 @@ export type ChatJobStatus = 'queued' | 'running' | 'complete' | 'failed' | 'canc
 
 /** What a finished job hands back. */
 export interface ChatJobResult {
+  musicPreview?: { originalUrl: string; baseTurn: number }
   /** Playable URL of the finished video. */
   videoUrl: string
   /** Where the Download button points; falls back to `videoUrl`. */

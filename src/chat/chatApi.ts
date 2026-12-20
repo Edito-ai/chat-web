@@ -15,6 +15,7 @@ export interface ChatJobWire {
   turn?: number
   reply?: string | null
   previewUrl?: string | null
+  changePreview?: { kind: string; originalUrl: string; baseTurn: number }
   downloadUrl?: string | null
   downloadFilename?: string | null
   error?: string | null
@@ -227,7 +228,12 @@ export function toSnapshot(w: ChatJobWire): ChatJobSnapshot {
     message: w.message ?? null,
     result:
       status === 'complete' && videoUrl
-        ? { videoUrl, downloadUrl: w.downloadUrl ?? null, fileName: w.downloadFilename ?? null }
+        ? {
+            videoUrl, downloadUrl: w.downloadUrl ?? null, fileName: w.downloadFilename ?? null,
+            ...(w.changePreview?.kind === 'music' && w.changePreview.originalUrl
+              ? { musicPreview: { originalUrl: w.changePreview.originalUrl, baseTurn: w.changePreview.baseTurn } }
+              : {}),
+          }
         : null,
     error: w.error ?? null,
     turn: w.turn ?? 1,

@@ -15,6 +15,8 @@ import { useAuth } from '@/auth/authStore'
 import { setChatApi } from '../chatApi'
 import { POLL_MS, stopPolling, useChat } from '../chatStore'
 import { MusicPanel } from '../MusicPanel'
+import { ResultCard } from '../ResultCard'
+import { newAssistant } from '../chatState'
 import { setMusicApi, toMusicBody, toMusicState, httpMusicApi, looksLikeAudio, type MusicApi, type MusicState } from '../music'
 import type { ChatApi, ChatJobSnapshot } from '../chatTypes'
 
@@ -188,6 +190,27 @@ describe('MusicPanel', () => {
     expect(host.innerHTML).toBe('')
     await render({ get: async () => { throw new Error('boom') }, set: vi.fn() })
     expect(host.innerHTML).toBe('')
+  })
+
+  it('switches the two mixes at the same playback position without changing the download', async () => {
+    const msg = {
+      ...newAssistant('a2', 'job-1', 2), status: 'complete' as const,
+      result: { videoUrl: '/preview.mp4', fileName: null, downloadUrl: '/approved/download',
+        musicPreview: { originalUrl: '/approved.mp4', baseTurn: 1 } },
+    }
+    await act(async () => { root.render(createElement(ResultCard, { msg })) })
+    const video = q('chat-video') as HTMLVideoElement
+    Object.defineProperty(video, 'readyState', { value: 1 })
+    video.currentTime = 3.25
+    await click(host.querySelector('button[aria-pressed="false"]'))
+    expect(video.getAttribute('src')).toBe('/approved.mp4')
+    video.currentTime = 0
+    await act(async () => { video.dispatchEvent(new Event('loadedmetadata')) })
+    expect(video.currentTime).toBe(3.25)
+    await click(host.querySelector('button[aria-pressed="false"]'))
+    expect(video.getAttribute('src')).toBe('/preview.mp4')
+    expect(q('chat-download')?.getAttribute('href')).toBe('/approved/download')
+    expect(q('chat-music-toggle')).toBeNull()
   })
 
   it('shows what plays now, opens to the three suggestions, and picks one', async () => {

@@ -1,7 +1,7 @@
 'use client'
 
 import { sendDownloaded } from './chatApi'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import clsx from 'clsx'
 import { ChevronRight, Download, MinusCircle } from 'lucide-react'
 import { useT } from '@/i18n'
@@ -101,20 +101,52 @@ export function ResultCard({ msg }: { msg: ChatAssistantMessage & { result: NonN
   const { result } = msg
   const { notIncluded } = splitReply(msg.reply)
   const [duration, setDuration] = useState<number | null>(null)
+  const player = useRef<HTMLVideoElement>(null)
+  const resume = useRef<{ time: number; play: boolean } | null>(null)
+  const [originalFor, setOriginalFor] = useState<string | null>(null)
+  const preview = result.musicPreview
+  const original = !!preview && originalFor === result.videoUrl
   // The music card belongs to the newest finished video of the open chat, and only while nothing else is running.
   const musicOn = useChat((s) => s.canFollowUp && s.jobId === msg.jobId && lastCompleted(s.messages)?.id === msg.id && !activeAssistant(s.messages))
   return (
     <div className="w-full animate-rise space-y-4">
+      {preview && (
+        <div role="group" aria-label={t('chat.mix.compare')} className="mx-auto flex w-fit gap-1 rounded-full border border-white/15 p-1">
+          {([true, false] as const).map((before) => (
+            <button
+              key={String(before)}
+              type="button"
+              aria-pressed={before === original}
+              onClick={() => {
+                if (before === original) return
+                const video = player.current
+                if (video && video.readyState > 0) resume.current = { time: video.currentTime, play: !video.paused }
+                setOriginalFor(before ? result.videoUrl : null)
+              }}
+              className={clsx('min-h-9 rounded-full px-4 text-label font-medium', before === original ? 'bg-ink-0 text-surface-0' : 'text-ink-2 hover:text-ink-0')}
+            >
+              {before ? t('chat.mix.original') : t('chat.mix.preview')}
+            </button>
+          ))}
+        </div>
+      )}
       <video
+        ref={player}
         data-testid="chat-video"
-        aria-label={t('chat.result.aria')}
-        src={result.videoUrl}
+        aria-label={preview ? (original ? t('chat.mix.original') : t('chat.mix.preview')) : t('chat.result.aria')}
+        src={original ? preview.originalUrl : result.videoUrl}
         controls
         playsInline
         preload="metadata"
         onLoadedMetadata={(e) => {
           const d = e.currentTarget.duration
           setDuration(Number.isFinite(d) && d > 0 ? d : null)
+          const saved = resume.current
+          resume.current = null
+          if (preview && saved) {
+            e.currentTarget.currentTime = saved.time
+            if (saved.play) void e.currentTarget.play().catch(() => undefined)
+          }
         }}
         className="mx-auto block max-h-[70vh] w-auto max-w-full rounded-xl bg-black"
       />
@@ -137,21 +169,21 @@ export function ResultCard({ msg }: { msg: ChatAssistantMessage & { result: NonN
           data-testid="chat-download"
           href={result.downloadUrl ?? result.videoUrl}
           download={result.fileName ?? 'edited.mp4'}
-          onClick={() => sendDownloaded(msg.jobId, msg.turn)}
+          onClick={() => sendDownloaded(msg.jobId, preview?.baseTurn ?? msg.turn)}
           target="_blank"
           rel="noopener noreferrer"
           className="inline-flex h-9 items-center gap-2 rounded-full bg-ink-0 px-4 text-label font-semibold text-surface-0 transition-opacity hover:opacity-90"
         >
-          <Download size={14} strokeWidth={2} aria-hidden /> {t('chat.download')}
+          <Download size={14} strokeWidth={2} aria-hidden /> {preview ? t('chat.mix.download') : t('chat.download')}
         </a>
-        <ShareButton jobId={msg.jobId} turn={msg.turn} />
+        {!preview && <ShareButton jobId={msg.jobId} turn={msg.turn} />}
         {(duration !== null || result.fileName) && (
           <span className="font-mono text-caption tabular-nums text-ink-4">
             {[result.fileName, duration !== null ? t('chat.result.duration', { time: formatElapsed(duration * 1000) }) : null].filter(Boolean).join(' · ')}
           </span>
         )}
       </div>
-      {musicOn && <MusicPanel jobId={msg.jobId} turn={msg.turn} />}
+      {musicOn && !preview && <MusicPanel jobId={msg.jobId} turn={msg.turn} />}
 
 
       {msg.analysis && <SeenFrames analysis={msg.analysis} />}
