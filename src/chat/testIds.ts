@@ -17,6 +17,8 @@ export const TID = {
   creditError: 'credit-error',
   creditDone: 'credit-done',
   needCredit: 'chat-need-credit',
+  upgrade: 'chat-upgrade',
+  upgradeButton: 'chat-upgrade-button',
 } as const
 
 export type TestId = (typeof TID)[keyof typeof TID]

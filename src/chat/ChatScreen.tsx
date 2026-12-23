@@ -29,8 +29,9 @@ import { NeedPlanNotice } from './NeedPlanNotice'
 import { takeFreshStart } from './freshStart'
 import { DownloadSoftwareLink, QueueNotice, SoftwareBanner, useCanRunSoftware } from './SoftwareNotice'
 import { SoftwareNeededError } from './uploadLimits'
-import { TID } from './testIds'
-import { isSubscriptionRequired } from '@/account/lib/freeCredit'
+import { UpgradeCard } from './UpgradeCard'
+import { useUpgradeGate } from './useUpgradeGate'
+import { isSubscriptionRequired, isUpgradeNeeded } from '@/account/lib/freeCredit'
 import { ProductTour } from '@/tour/ProductTour'
 import { SoftwareAnnouncement } from '@/announce/SoftwareAnnouncement'
 import { StarFeedback } from '@/announce/StarFeedback'
@@ -143,6 +144,7 @@ export function ChatScreen() {
   const active = activeAssistant(messages)
   const canRunSoftware = useCanRunSoftware()
   const running = active !== null && active.jobId !== ''
+  const upgrade = useUpgradeGate(running)
   const stuck = useStuckNudge(running, active ? progressSignature(active) : '')
   // What the chat made lives in the side panel; the chat keeps a small button for each.
   const artifacts = useMemo(() => listArtifacts(messages), [messages])
@@ -228,6 +230,9 @@ export function ChatScreen() {
   const submit = async (whenBusy?: 'queue' | 'interrupt') => {
     if (busy || !requireAuth()) return
     if (sendBlocked && !whenBusy) return
+    // Nothing more can run on this plan: Enter and Send open the plans, and the words stay in the box. (An answer to a job that
+    // is waiting for one still goes out.)
+    if (upgrade.exhausted && !running) return upgrade.open()
     const prompt = text
     // the box empties at once, like any chat; the words come back if the message could not be sent
     if (prompt.trim()) setText('')
@@ -270,7 +275,7 @@ export function ChatScreen() {
 
   const sendDisabled = busy || sendBlocked || uploading
   const needCredit = actionError !== null && isSubscriptionRequired(actionError)
-  const showTopError = actionError !== null && lostJobId === null
+  const showTopError = actionError !== null && lostJobId === null && !isUpgradeNeeded(actionError)
 
   const renderSidebar = (inDrawer: boolean) => (
     <Sidebar
@@ -462,16 +467,10 @@ export function ChatScreen() {
             {empty && <ShowcaseFan sources={SHOWCASE} />}
             {showTopError && (
               <div className="flex items-start justify-between gap-2">
-                {needCredit ? (
-                  <p role="alert" data-testid={TID.needCredit} className="text-label text-danger">
-                    {t('chat.needCredit')}
-                  </p>
-                ) : (
-                  <div className="flex min-w-0 flex-wrap items-center gap-2">
-                    <InlineError error={actionError} />
-                    {canRunSoftware && actionError instanceof SoftwareNeededError && <DownloadSoftwareLink testId="software-limit-download" />}
-                  </div>
-                )}
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                  <InlineError error={actionError} />
+                  {canRunSoftware && actionError instanceof SoftwareNeededError && <DownloadSoftwareLink testId="software-limit-download" />}
+                </div>
                 <IconButton size="sm" icon={X} aria-label={t('common.close')} onClick={clearActionError} />
               </div>
             )}
@@ -494,6 +493,7 @@ export function ChatScreen() {
                 {t('chat.remote', { server: remote })}
               </p>
             )}
+            {signedIn && upgrade.needed && <UpgradeCard error={actionError} onUpgrade={upgrade.open} />}
             <Composer
               text={text}
               onText={(v) => {
