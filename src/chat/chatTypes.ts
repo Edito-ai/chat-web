@@ -91,6 +91,8 @@ export interface FramesReview {
   receivedAt: number
   /** 1 = first look, 2+ = after a change. */
   round: number
+  /** The video is already being made while these are shown: no countdown, a change is typed to stop and redo it. */
+  rendering?: boolean
   frames: ReviewFrame[]
   /** The same edit playing live on this device (no video is rendered for it); null until the server has its files ready. */
   player: LivePlayer | null

@@ -13,7 +13,8 @@ const clock = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60))
 /**
  * The final frames, before the full-size render (backend2 `b2/stages/approval.py`): one frame per scene drawn from the
  * plan. "Looks good" renders the video; a message typed in the composer is the change (the edit is re-planned and the
- * frames come back). The server renders by itself when the time runs out, so the countdown is real.
+ * frames come back). The server renders by itself when the time runs out, so the countdown is real. With `rendering`
+ * (B2_FRAMES_REVIEW_EARLY_RENDER) the video is already being made: no countdown, the message says a change can still be typed.
  */
 export function FramesReview({ msg }: { msg: ChatAssistantMessage }) {
   const { t } = useT()
@@ -31,10 +32,17 @@ export function FramesReview({ msg }: { msg: ChatAssistantMessage }) {
     <div data-testid="chat-frames-review" role="group" aria-label={t('chat.frames.title')} className="mt-4 border-t border-white/10 pt-4">
       <div className="flex items-baseline justify-between gap-3">
         <p className="text-body font-semibold text-ink-0">{fr.round > 1 ? t('chat.frames.titleAgain') : t('chat.frames.title')}</p>
-        <p data-testid="chat-frames-timer" aria-live="off" className="font-mono text-caption tabular-nums text-ink-3">
-          {t('chat.frames.auto', { n: Math.max(1, Math.ceil(left / 60)) })}
-        </p>
+        {!fr.rendering && (
+          <p data-testid="chat-frames-timer" aria-live="off" className="font-mono text-caption tabular-nums text-ink-3">
+            {t('chat.frames.auto', { n: Math.max(1, Math.ceil(left / 60)) })}
+          </p>
+        )}
       </div>
+      {fr.rendering && (
+        <p data-testid="chat-frames-making" aria-live="polite" className="mt-1.5 text-label font-semibold text-ink-1">
+          {t('chat.frames.making')}
+        </p>
+      )}
       <p className="mt-1.5 text-label leading-relaxed text-ink-2">{t('chat.frames.hint')}</p>
       {fr.player && <LivePreview player={fr.player} />}
       <ul className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4">
