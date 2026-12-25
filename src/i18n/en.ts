@@ -351,6 +351,7 @@ export const en = {
   'chat.frames.render': 'Looks good, render',
   'chat.frames.rendering': 'Rendering...',
   'chat.frames.auto': 'Renders by itself in {n} min',
+  'chat.frames.making': 'Your video is being made. Want to change something? Just type it.',
   'chat.frames.frame': 'Frame {n}',
   'chat.live.title': 'Live preview of the edit',
   'chat.live.hint': 'Live preview, played on your phone. The final video is rendered at full quality.',

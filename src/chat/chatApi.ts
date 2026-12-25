@@ -82,6 +82,8 @@ export interface ChatJobWire {
     secondsLeft?: number
     seconds?: number
     round?: number
+    /** The video is already being made while the frames are shown (backend2 B2_FRAMES_REVIEW_EARLY_RENDER): no countdown. */
+    rendering?: boolean
     frames?: { n?: number; t?: number; template?: string; imageUrl?: string }[]
     /** The live preview page for the plan on screen (backend2 renderer/player); absent until its files are ready. */
     player?: { url?: string; version?: string; bytes?: number } | null
@@ -171,7 +173,7 @@ export function toFramesReview(raw: ChatJobWire['framesReview'], receivedAt = Da
   const secondsLeft = typeof raw.secondsLeft === 'number' ? Math.max(0, raw.secondsLeft) : 0
   return {
     open: true, secondsLeft, seconds: typeof raw.seconds === 'number' ? raw.seconds : secondsLeft, receivedAt,
-    round: typeof raw.round === 'number' ? raw.round : 1, frames, player: toLivePlayer(raw.player),
+    round: typeof raw.round === 'number' ? raw.round : 1, frames, player: toLivePlayer(raw.player), rendering: raw.rendering === true,
   }
 }
 

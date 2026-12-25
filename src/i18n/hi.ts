@@ -352,6 +352,7 @@ export const hi: Record<MessageKey, string> = {
   'chat.frames.render': 'ठीक है, रेंडर करो',
   'chat.frames.rendering': 'रेंडर हो रहा है...',
   'chat.frames.auto': '{n} मिनट में अपने आप रेंडर होगा',
+  'chat.frames.making': 'आपका वीडियो बन रहा है। कुछ बदलना है? बस लिख दीजिए।',
   'chat.frames.frame': 'फ़्रेम {n}',
   'chat.live.title': 'एडिट का लाइव प्रीव्यू',
   'chat.live.hint': 'लाइव प्रीव्यू, आपके फ़ोन पर चल रहा है। फ़ाइनल वीडियो पूरी क्वालिटी में रेंडर होगा।',
