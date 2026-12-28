@@ -612,7 +612,7 @@ export const en = {
   'pricing.upgradeTo': "Upgrade to {name}",
   'pricing.cancel.cta': "Cancel subscription",
   'pricing.cancel.title': "Cancel your subscription?",
-  'pricing.cancel.body': "Your plan stops right away and you will not be charged again. You can pick a plan again any time.",
+  'pricing.cancel.body': "Your auto-pay stops right away and you will not be charged again. Payments are non-refundable. You can pick a plan again any time.",
   'pricing.cancel.confirm': "Cancel subscription",
   'pricing.cancel.keep': "Keep it",
   'pricing.cancelled': "Your subscription is cancelled. You will not be charged again.",

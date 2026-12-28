@@ -8,14 +8,13 @@ import { Dialog } from '@/components/Dialog'
 import { InlineError } from '@/components/ui'
 import { accountApi } from '../accountApi'
 import { useAccount } from '../accountStore'
-import { formatDate } from '../lib/planView'
 import { useAsync } from '../useAsync'
 import { MarkdownView } from './MarkdownView'
 
 const reason = (e: unknown) => userMessage(e)
 
 function DocBody({ slug }: { slug: string }) {
-  const { t, locale } = useT()
+  const { t } = useT()
   const doc = useAsync((signal) => accountApi().legalDoc(slug, signal))
   if (doc.error) return <InlineError message={t('acct.legal.error', { reason: reason(doc.error) })} onRetry={doc.reload} />
   if (!doc.data) return <p role="status" className="text-label text-ink-3">{t('acct.legal.loading')}</p>
@@ -23,8 +22,7 @@ function DocBody({ slug }: { slug: string }) {
   return (
     <div>
       <p className="mb-2 text-caption text-ink-3">
-        {t('acct.legal.version', { version: d.version })} ·{' '}
-        {d.effectiveDate ? t('acct.legal.effective', { date: formatDate(d.effectiveDate, locale) || d.effectiveDate }) : t('acct.legal.noEffective')}
+        {t('acct.legal.version', { version: d.version })}
       </p>
       <MarkdownView markdown={d.markdown} testId="legal-body" />
     </div>

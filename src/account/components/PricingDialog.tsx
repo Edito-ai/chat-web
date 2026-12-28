@@ -13,7 +13,7 @@ import { accountApi } from '../accountApi'
 import { useAccount } from '../accountStore'
 import { useHelp } from '../helpStore'
 import { launchCheckout } from '../lib/checkout'
-import { formatPrice, nothingBuyable, planCards, type PlanCard } from '../lib/planCards'
+import { formatPrice, nothingBuyable, planCards, type BackendPlan, type PlanCard } from '../lib/planCards'
 import { RazorpayUnavailableError } from '../lib/planCheckout'
 import { ManagerCard } from './ManagerCard'
 import { PlanCompare } from './PlanCompare'
@@ -105,6 +105,30 @@ export function PricingDialog() {
 
 type PlansLoad = { state: 'loading' } | { state: 'error'; error: unknown } | { state: 'ready'; cards: PlanCard[] }
 
+const PLANS_CACHE_KEY = 'broll.plans.v1'
+
+function readCachedPlans(): BackendPlan[] | null {
+  try {
+    if (typeof window === 'undefined') return null
+    const raw = window.localStorage.getItem(PLANS_CACHE_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw)
+    return Array.isArray(parsed) && parsed.length > 0 ? (parsed as BackendPlan[]) : null
+  } catch {
+    return null
+  }
+}
+
+function writeCachedPlans(plans: BackendPlan[] | null): void {
+  try {
+    if (typeof window !== 'undefined' && Array.isArray(plans) && plans.length > 0) {
+      window.localStorage.setItem(PLANS_CACHE_KEY, JSON.stringify(plans))
+    }
+  } catch {
+    /* ignore storage quota / private mode */
+  }
+}
+
 /**
  * Starter, Pro (most popular), Studio, Enterprise and Pay as you go, from `GET /billing/plans` through `planCards`. A plan
  * is paid in Razorpay's popup over the page; the hosted page opens in a new tab only when the popup cannot load.
@@ -114,7 +138,10 @@ function PricingContent() {
   const entitlement = useAccount((s) => s.entitlement)
   const refreshEntitlement = useAccount((s) => s.refresh)
   const closeDialog = useAccount((s) => s.closeDialog)
-  const [load, setLoad] = useState<PlansLoad>({ state: 'loading' })
+  const [load, setLoad] = useState<PlansLoad>(() => {
+    const cached = readCachedPlans()
+    return cached ? { state: 'ready', cards: planCards(cached) } : { state: 'loading' }
+  })
   const [pending, setPending] = useState<string | null>(null)
   /** The hosted page that was opened in a new tab. */
   const [opened, setOpened] = useState<string | null>(null)
@@ -125,11 +152,16 @@ function PricingContent() {
   const [cancelled, setCancelled] = useState(false)
 
   const loadPlans = () => {
-    setLoad({ state: 'loading' })
+    if (!readCachedPlans()) setLoad({ state: 'loading' })
     accountApi()
       .plans()
-      .then((plans) => setLoad({ state: 'ready', cards: planCards(plans) }))
-      .catch((e: unknown) => setLoad({ state: 'error', error: e }))
+      .then((plans) => {
+        writeCachedPlans(plans)
+        setLoad({ state: 'ready', cards: planCards(plans) })
+      })
+      .catch((e: unknown) => {
+        if (!readCachedPlans()) setLoad({ state: 'error', error: e })
+      })
   }
 
   useEffect(() => {

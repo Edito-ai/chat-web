@@ -613,7 +613,7 @@ export const hi: Record<MessageKey, string> = {
   'pricing.upgradeTo': "{name} में अपग्रेड करें",
   'pricing.cancel.cta': "सब्सक्रिप्शन रद्द करें",
   'pricing.cancel.title': "सब्सक्रिप्शन रद्द करें?",
-  'pricing.cancel.body': "आपका प्लान तुरंत बंद हो जाएगा और दोबारा शुल्क नहीं लगेगा। आप कभी भी फिर से प्लान चुन सकते हैं।",
+  'pricing.cancel.body': "आपका ऑटो-पे तुरंत बंद हो जाएगा और दोबारा शुल्क नहीं लगेगा। भुगतान रिफंड नहीं होते। आप कभी भी फिर से प्लान चुन सकते हैं।",
   'pricing.cancel.confirm': "सब्सक्रिप्शन रद्द करें",
   'pricing.cancel.keep': "रहने दें",
   'pricing.cancelled': "आपका सब्सक्रिप्शन रद्द हो गया। दोबारा शुल्क नहीं लगेगा।",
