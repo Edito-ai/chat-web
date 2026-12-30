@@ -45,16 +45,18 @@ export function isSubscriptionRequired(e: unknown): boolean {
   return reason === 'subscription_required' || /subscription_required|subscription or weekly pass is required/i.test(raw)
 }
 
-/** Every reason the server gives for a 402 that a (bigger) plan solves. Not here: `ai_budget_exceeded`, which no plan lifts. */
+/** Every reason the server gives for a 402/413 that a (bigger) plan solves. Not here: `ai_budget_exceeded`, which no plan lifts. */
 const UPGRADE_REASONS = new Set([
-  'subscription_required', 'token_limit', 'token_limit_exceeded', 'weekly_token_limit_exceeded', 'footage_hour_limit_exceeded', 'plan_limit',
+  'subscription_required', 'token_limit', 'token_limit_exceeded', 'weekly_token_limit_exceeded',
+  'footage_hour_limit_exceeded', 'plan_limit', 'storage_quota_exceeded',
 ])
 
 /** The message was refused because the plan's limit is reached (or there is no plan): the answer is the Plans dialog. */
 export function isUpgradeNeeded(e: unknown): boolean {
   if (isSubscriptionRequired(e)) return true
+  const status = statusOf(e)
   const reason = (e as { details?: { reason?: unknown } } | null)?.details?.reason
-  return statusOf(e) === 402 && typeof reason === 'string' && UPGRADE_REASONS.has(reason)
+  return (status === 402 || status === 413) && typeof reason === 'string' && UPGRADE_REASONS.has(reason)
 }
 
 export type CreditLoad = 'idle' | 'loading' | 'loaded' | 'error'
