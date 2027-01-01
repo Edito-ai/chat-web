@@ -151,6 +151,21 @@ function AssistantBody({ msg, artifact, chips, onSuggest, onRetry }: {
           <div className="w-full max-w-3xl animate-rise space-y-3">
             <ReplyText text={splitReply(msg.reply).text || t('chat.result.ready')} />
             {artifact && <ArtifactChip artifact={artifact} />}
+            {chips && onSuggest && (
+              <div className="flex flex-wrap gap-2 empty:hidden">
+                {msg.suggestions?.filter((s) => ['applyPreview', 'discardPreview', 'undoMusic'].includes(s.id)).map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    data-testid={`chat-chip-${s.id}`}
+                    onClick={() => onSuggest(s)}
+                    className={`min-h-9 rounded-full px-4 text-label font-semibold transition-opacity hover:opacity-80 ${s.id === 'applyPreview' ? 'bg-ink-0 text-surface-0' : 'border border-white/15 text-ink-0'}`}
+                  >
+                    {s.label}
+                  </button>
+                ))}
+              </div>
+            )}
             <FeedbackBar msg={msg} />
           </div>
         ) : msg.reply && msg.reply.trim() ? (

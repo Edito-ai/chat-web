@@ -86,7 +86,7 @@ export function trackBillingEvent(
 export function forwardActivityToGA(eventType: string, data?: Record<string, unknown>): void {
   if (!hasGtag()) return
   // nav.screen is already tracked as `page_view` in ActivityLog.tsx
-  if (eventType === 'nav.screen') return
+  if (eventType === 'nav.screen' || eventType.startsWith('edit.')) return
   const gaName = eventType.replace(/[^a-zA-Z0-9_]/g, '_')
   trackGAEvent(gaName, data)
 }

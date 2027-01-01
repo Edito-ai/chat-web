@@ -32,7 +32,8 @@ export class ApiError extends Error {
  */
 export async function fetchOrExplain(url: string, init?: RequestInit): Promise<Response> {
   const startedAt = Date.now()
-  const retry = wakeRetryEnabled()
+  const method = (init?.method ?? 'GET').toUpperCase()
+  const retry = wakeRetryEnabled() && (method === 'GET' || new Headers(init?.headers).has('Idempotency-Key'))
   for (;;) {
     let res: Response | null = null
     try {

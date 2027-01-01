@@ -1,3 +1,5 @@
+import { logActivity as logEditActivity } from '@/lib/activity'
+import type { StyleReuseSource } from './chatTypes'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { turnResult } from './versions'
@@ -154,6 +156,8 @@ interface ChatState {
   /** Re-attach to a job that was running when the page closed (and refresh the last video's URL). */
   resume: () => Promise<void>
   /** Opening the app starts an empty chat: stops watching the previous one but never cancels it (it keeps running and stays in the sidebar). */
+  reuseStyle: StyleReuseSource | null
+  setReuseStyle: (source: StyleReuseSource | null) => void
   startFresh: () => void
   retryPolling: () => void
   /** Remember the person's rating on a finished turn's message, so it is still there after a reload (messages are kept in storage). */
@@ -197,7 +201,19 @@ function abortUploads(): void {
 }
 
 /** Remembers the per-job facts the next send depends on. */
+const reportedFinishedEdits = new Set<string>()
+
 function absorb(snap: ChatJobSnapshot): void {
+  const key = `${snap.jobId}:${snap.turn}`
+  if (snap.kind === 'edit' && snap.status === 'complete' && snap.result?.videoReadyAt && snap.videoIds.length && !snap.remote && !reportedFinishedEdits.has(key)) {
+    if (reportedFinishedEdits.size >= 500) reportedFinishedEdits.delete(reportedFinishedEdits.values().next().value!)
+    reportedFinishedEdits.add(key)
+    logEditActivity('edit.video_ready', {
+      jobId: snap.jobId, turn: snap.turn, videoId: snap.videoIds[0], styleReuse: snap.result.styleReuse,
+      readyAt: snap.result.videoReadyAt,
+      durationMs: snap.durationSec == null ? undefined : Math.round(snap.durationSec * 1000),
+    })
+  }
   useChat.setState((s) => ({
     jobId: snap.jobId,
     canFollowUp: snap.canFollowUp,
@@ -301,6 +317,8 @@ function patchAttachment(id: string, patch: Partial<ChatAttachment>): void {
 }
 
 async function runUpload(id: string, projectId: string, file: File, probe: VideoProbe): Promise<void> {
+  const started = Date.now()
+  logEditActivity('edit.upload_started', { uploadId: id })
   const ctl = new AbortController()
   uploads.set(id, ctl)
   try {
@@ -309,9 +327,13 @@ async function runUpload(id: string, projectId: string, file: File, probe: Video
       onProgress: (progress) => patchAttachment(id, { progress }),
     })
     if (ctl.signal.aborted) return void deleteAsset(videoId)
+    logEditActivity('edit.upload_completed', { uploadId: id, videoId, durationMs: Date.now() - started })
     patchAttachment(id, { state: 'ready', progress: 1, videoId, error: null })
   } catch (e) {
-    if (!ctl.signal.aborted) patchAttachment(id, { state: 'failed', error: userMessage(e) })
+    if (!ctl.signal.aborted) {
+      logEditActivity('edit.upload_failed', { uploadId: id, durationMs: Date.now() - started, status: e instanceof ApiError ? e.status : undefined })
+      patchAttachment(id, { state: 'failed', error: userMessage(e) })
+    }
   } finally {
     if (uploads.get(id) === ctl) uploads.delete(id)
   }
@@ -395,6 +417,7 @@ export function openQuestion(messages: readonly ChatMessage[]): { jobId: string;
 }
 
 const EMPTY_CHAT = {
+  reuseStyle: null as StyleReuseSource | null,
   messages: [] as ChatMessage[], attachments: [] as ChatAttachment[], pictures: [] as ChatPicture[], reelMode: false, reelJob: false, reelPictures: [] as ChatPicture[], placementJobId: null as string | null,
   projectId: null, jobId: null,
   canFollowUp: false, remote: null as string | null, videoIds: [] as string[], actionError: null, pollLostJobId: null,
@@ -411,6 +434,7 @@ export const useChat = create<ChatState>()(
       remote: null,
       videoIds: [],
       messages: [],
+      reuseStyle: null,
       attachments: [],
       pictures: [],
       reelMode: false,
@@ -511,6 +535,7 @@ export const useChat = create<ChatState>()(
             ...EMPTY_CHAT, messages, jobId: wire.id, projectId: wire.projectId ?? null, userId: currentUserId(),
             canFollowUp: snap.canFollowUp, reelJob: snap.reel === true, remote: snap.remote ?? null, videoIds: snap.videoIds,
           })
+          absorb(snap)
           if (!isTerminal(snap.status)) void pollJob(wire.id)
         } catch (e) {
           set({ actionError: e })
@@ -523,7 +548,7 @@ export const useChat = create<ChatState>()(
         let all = all0
         // two or more photos together make a reel (a single one stays the picture the edit places); the ones already attached join it
         const photos0 = all0.filter(looksLikePicture)
-        if (!get().reelMode && !get().reelJob && (photos0.length >= 2 || (photos0.length === 1 && get().pictures.length > 0))) {
+        if (!get().reuseStyle && !get().reelMode && !get().reelJob && (photos0.length >= 2 || (photos0.length === 1 && get().pictures.length > 0))) {
           set((s) => ({ reelMode: true, reelPictures: [...s.reelPictures, ...s.pictures], pictures: [] }))
         }
         if (get().reelMode || get().reelJob) {
@@ -628,7 +653,7 @@ export const useChat = create<ChatState>()(
 
       send: async (rawPrompt, whenBusy) => {
         // a message that asks for a reel and comes with a photo: the photo is part of the reel
-        if (!get().reelMode && !get().reelJob && get().pictures.length > 0 && REEL_WORD.test(rawPrompt)) {
+        if (!get().reuseStyle && !get().reelMode && !get().reelJob && get().pictures.length > 0 && REEL_WORD.test(rawPrompt)) {
           set((s) => ({ reelMode: true, reelPictures: [...s.reelPictures, ...s.pictures], pictures: [] }))
         }
         const s0 = get()
@@ -694,6 +719,7 @@ export const useChat = create<ChatState>()(
         }
         if (s0.busy || running) return null
         if (!prompt) return 'noPrompt'
+        if (s0.reuseStyle && s0.attachments.length === 0) return 'noMedia'
         // The conversation goes on when its last turn finished (an edit, or just a reply); new files ride along with it.
         const followUp = s0.jobId !== null && s0.canFollowUp
         if (s0.attachments.some((a) => a.state === 'uploading')) return 'uploading'
@@ -714,6 +740,7 @@ export const useChat = create<ChatState>()(
           attachments: [...s0.attachments.map((a) => a.name), ...s0.pictures.map((p) => `${p.name} (picture)`), ...s0.reelPictures.map((p) => p.name)],
         }
         const typing: ChatAssistantMessage = { ...newAssistant(newId(), '', 0), kind: 'chat' }
+        const started = Date.now()
         set((s) => ({ busy: true, actionError: null, messages: capMessages([...s.messages, user, typing]) }))
         try {
           const api = getChatApi()
@@ -738,6 +765,7 @@ export const useChat = create<ChatState>()(
               // this chat's last job is over but takes no follow-up (a reply, a failed edit, clips): the new job is its next
               // turn, so the conversation stays one chat (a chat copied from another server cannot run anything here)
               ...(s0.jobId && !s0.remote ? { chatId: s0.jobId } : {}),
+              ...(s0.reuseStyle && !s0.reelMode ? { reuseStyle: s0.reuseStyle } : {}),
             })
           }
           set((s) => ({
@@ -747,15 +775,22 @@ export const useChat = create<ChatState>()(
             ),
             attachments: [],
             pictures: [],
+            reuseStyle: null,
             reelPictures: [],
             reelMode: false,
             userId: currentUserId(),
           }))
           absorb(snap)
+          if (snap.kind === 'edit') logEditActivity('edit.request_accepted', {
+            jobId: snap.jobId, turn: snap.turn, videoId: snap.videoIds[0], reusedStyle: !!s0.reuseStyle, durationMs: Date.now() - started,
+          })
           trackChatEvent('ai_prompt_sent', { follow_up: followUp, attachments: attached.length, turn: snap.turn })
           if (!isTerminal(snap.status)) void pollJob(snap.jobId)
           void get().loadHistory()
         } catch (e) {
+          if (s0.attachments.length || s0.videoIds.length) logEditActivity('edit.request_failed', {
+            durationMs: Date.now() - started, status: e instanceof ApiError ? e.status : undefined,
+          })
           set((s) => ({ actionError: e, messages: s.messages.filter((m) => m.id !== user.id && m.id !== typing.id) }))
         } finally {
           set({ busy: false })
@@ -967,6 +1002,8 @@ export const useChat = create<ChatState>()(
         set({ actionError: null, pollLostJobId: null })
         if (lost) void pollJob(lost)
       },
+
+      setReuseStyle: (source) => set({ reuseStyle: source }),
 
       startFresh: () => {
         stopPolling()

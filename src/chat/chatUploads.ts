@@ -1,4 +1,4 @@
-import { apiClient } from '@/lib/apiClient'
+import { apiClient, ApiError } from '@/lib/apiClient'
 import { uploadParts, type DoneParts } from '@/lib/uploadParts'
 import type { VideoProbe } from './probe'
 import type { ProjectShape } from './projectShape'
@@ -59,15 +59,23 @@ const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
 /** Uploads one video into the project and returns the backend asset id. Retries; a chunked retry resumes. */
 export async function uploadVideo(projectId: string, file: File, probe: VideoProbe, opts: UploadOptions = {}): Promise<string> {
   let session: UploadSession | undefined
+  let chunked = file.size > CHUNKED_UPLOAD_THRESHOLD
   let lastError: unknown
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
     try {
-      return file.size > CHUNKED_UPLOAD_THRESHOLD
+      return chunked
         ? await uploadChunked(projectId, file, probe, opts, session, (s) => (session = s))
         : await uploadSingle(projectId, file, probe, opts)
     } catch (e) {
       lastError = e
       if (opts.signal?.aborted) break
+      if (e instanceof ApiError && e.code === 'use_resumable_upload' && !chunked) {
+        chunked = true
+      } else if (e instanceof ApiError && e.status === 404 && session) {
+        session = undefined
+      } else if (e instanceof ApiError && e.status < 500 && e.status !== 408 && e.status !== 429) {
+        break
+      }
       if (attempt < MAX_ATTEMPTS) await sleep(RETRY_BASE_MS * 2 ** (attempt - 1))
     }
   }

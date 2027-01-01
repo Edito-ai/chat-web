@@ -125,6 +125,7 @@ export function MusicPanel({ jobId, turn }: { jobId: string; turn: number }) {
       {open && (
         <div className="space-y-4 px-4 pb-4">
           {!state.canChange && <p className="text-label text-ink-3">{t('chat.music.wait')}</p>}
+          {state.canChange && state.previewFirst && <p className="text-label text-ink-2">{t('chat.mix.hint')}</p>}
 
           {state.suggestions.length > 0 && (
             <div className="space-y-2">
@@ -244,7 +245,7 @@ export function MusicPanel({ jobId, turn }: { jobId: string; turn: number }) {
                   data-testid="chat-music-apply"
                   onClick={() => change({ source: 'keep', volume }, t('chat.music.turn.volume', { pct: pct(volume) }))}
                 >
-                  {t('chat.music.apply')}
+                  {state.previewFirst ? t('chat.mix.preview') : t('chat.music.apply')}
                 </Button>
               )}
             </div>

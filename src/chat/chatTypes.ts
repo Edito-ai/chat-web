@@ -19,8 +19,21 @@ export interface ActivityEvent {
   endedAt: number | null
 }
 
+export interface CaptionReview {
+  score: number | null
+  layout_score: number | null
+  remaining: { at: number; note: string }[]
+  captions: {
+    checked: number
+    words: number
+    flags: { at: number; word: string; reason: 'audio' | 'name' }[]
+    changes: { at: number; word: string; to: string }[]
+  }
+}
+
 /** What the edit saw in the footage before editing, and the before / after frame sheets (backend2). */
 export interface ChatAnalysis {
+  captionReview?: CaptionReview
   seen: { peopleMax: number; mainItem: string; items: string[]; text: string[]; places: string[] } | null
   beforeSheet: string | null
   /** The final look, drawn from the plan while the video renders. */
@@ -33,11 +46,14 @@ export type ChatJobStatus = 'queued' | 'running' | 'complete' | 'failed' | 'canc
 
 /** What a finished job hands back. */
 export interface ChatJobResult {
+  musicPreview?: { originalUrl: string; baseTurn: number }
   /** Playable URL of the finished video. */
   videoUrl: string
   /** Where the Download button points; falls back to `videoUrl`. */
   downloadUrl: string | null
   fileName: string | null
+  styleReuse?: 'enabled' | 'control'
+  videoReadyAt?: number
 }
 
 /** A quick reply under an assistant message. `upload` opens the file picker, `library` the library, `send` sends `prompt`. */
@@ -255,7 +271,13 @@ export interface ChatJobSnapshot {
   source?: ClipsSource | null
 }
 
+export interface StyleReuseSource {
+  jobId: string
+  turn: number
+}
+
 export interface CreateChatJobInput {
+  reuseStyle?: StyleReuseSource
   projectId: string
   /** Backend ids of the videos uploaded for THIS message (empty on a follow-up). */
   videoIds: string[]

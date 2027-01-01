@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { Bubble } from '../Messages'
+import { ResultCard } from '../ResultCard'
+import { toSnapshot } from '../chatApi'
 import { applySnapshot } from '../chatState'
 import { newAssistant } from '../chatState'
 import type { ChatAssistantMessage, ChatJobSnapshot } from '../chatTypes'
@@ -20,6 +22,60 @@ const reply = (over: Partial<ChatAssistantMessage> = {}): ChatAssistantMessage =
 const html = (m: ChatAssistantMessage, chips = true) => renderToStaticMarkup(createElement(Bubble, { msg: m, chips, onSuggest: () => undefined }))
 
 describe('chat replies (mock data only)', () => {
+  it('shows the same-style action for the enabled group only', () => {
+    const card = (styleReuse: 'enabled' | 'control') => {
+      const snap = toSnapshot({ id: 'job-1', turn: 1, state: 'complete', kind: 'edit', previewUrl: '/v/1.mp4', styleReuse })
+      const msg = { ...reply({ kind: 'edit' }), result: snap.result! }
+      return renderToStaticMarkup(createElement(ResultCard, { msg, onReuseStyle: () => undefined }))
+    }
+    expect(card('enabled')).toContain('chat-reuse-style')
+    expect(card('control')).not.toContain('chat-reuse-style')
+  })
+
+  it('keeps layout separate from scene checks and shows timestamped caption changes', () => {
+    const snap = toSnapshot({
+      id: 'job-1', turn: 1, state: 'complete', kind: 'edit', previewUrl: '/v/1.mp4',
+      analysis: { review: { directorReview: { score: 75, layout_score: 90, remaining: [{ at: 2.5, note: 'Check reading time' }], captions: {
+        checked: 19, words: 20,
+        flags: [{ at: 4.51, word: 'Auro', reason: 'name' }, { at: -1, word: 'badtime', reason: 'audio' }],
+        changes: [{ at: 1.2, word: 'prize', to: 'price' }],
+      } } } },
+    })
+    const msg = { ...reply({ kind: 'edit', analysis: snap.analysis }), result: snap.result! }
+    const card = renderToStaticMarkup(createElement(ResultCard, { msg }))
+    expect(card).toContain('75% of scenes clear')
+    expect(card).toContain('Layout 90%')
+    expect(card).toContain('Check reading time')
+    expect(card).toContain('Caption spellings')
+    expect(card).toContain('Compared 19 of 20 words')
+    expect(card).toContain('prize → <strong>price')
+    expect(card.indexOf('1.20s')).toBeLessThan(card.indexOf('4.51s'))
+    expect(card).not.toContain('badtime')
+    expect(card).toContain('Auro')
+  })
+
+  it('does not turn a layout-only score into a caption score', () => {
+    const snap = toSnapshot({ id: 'old', analysis: { review: { directorReview: { score: 100 } } } })
+    expect(snap.analysis?.captionReview).toBeUndefined()
+  })
+
+  it('shows the music audition and keeps download on the original until Apply', () => {
+    const snap = toSnapshot({
+      id: 'job-1', turn: 2, state: 'complete', kind: 'edit', previewUrl: '/v/2.mp4', downloadUrl: '/v/1/download',
+      changePreview: { kind: 'music', originalUrl: '/v/1.mp4', baseTurn: 1 },
+      suggestions: ['applyPreview', 'discardPreview'].map((id) => ({ id, label: id, action: 'send', prompt: id })),
+    })
+    const msg = { ...reply({ kind: 'edit', suggestions: snap.suggestions }), result: snap.result! }
+    const card = renderToStaticMarkup(createElement(ResultCard, { msg }))
+    expect(card).toContain('src="/v/2.mp4"')
+    expect(card).toContain('href="/v/1/download"')
+    expect(card).toContain('Download original')
+    expect(card).toContain('Music preview')
+    expect(html(msg)).toContain('chat-chip-applyPreview')
+    expect(html(msg)).toContain('chat-chip-discardPreview')
+    expect(html(msg, false)).not.toContain('chat-chip-applyPreview')
+    expect(html(reply({ ...msg, suggestions: [{ id: 'undoMusic', label: 'Undo', action: 'send' }] }))).toContain('chat-chip-undoMusic')
+  })
   it('shows the words as paragraphs, with no progress card and no video', () => {
     const out = html(reply())
     expect(out).toContain('data-testid="chat-reply"')
