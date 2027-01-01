@@ -1,4 +1,6 @@
-import { apiClient } from '@/lib/apiClient'
+import { useAuth as mutationAuth } from '@/auth/authStore'
+import { logActivity as logEditActivity } from '@/lib/activity'
+import { apiClient, ApiError } from '@/lib/apiClient'
 import { toClips, toClipsSource } from './clips'
 import type { ActivityEvent, ChatAnalysis, ChatApi, ChatQuestion, ChatJobSnapshot, ChatJobStatus, FramesReview, LivePlayer, LookChoice, StageEvent, ChatSuggestion } from './chatTypes'
 
@@ -18,6 +20,8 @@ export interface ChatJobWire {
   changePreview?: { kind: string; originalUrl: string; baseTurn: number }
   downloadUrl?: string | null
   downloadFilename?: string | null
+  styleReuse?: 'enabled' | 'control'
+  videoReadyAt?: number
   error?: string | null
   canFollowUp?: boolean
   /** Made with this account on the other server (`prod` / `dev`): read only here. */
@@ -252,7 +256,7 @@ export function toSnapshot(w: ChatJobWire): ChatJobSnapshot {
     result:
       status === 'complete' && videoUrl
         ? {
-            videoUrl, downloadUrl: w.downloadUrl ?? null, fileName: w.downloadFilename ?? null,
+            videoUrl, downloadUrl: w.downloadUrl ?? null, fileName: w.downloadFilename ?? null, styleReuse: w.styleReuse, videoReadyAt: w.videoReadyAt,
             ...(w.changePreview?.kind === 'music' && w.changePreview.originalUrl
               ? { musicPreview: { originalUrl: w.changePreview.originalUrl, baseTurn: w.changePreview.baseTurn } }
               : {}),
@@ -287,18 +291,44 @@ export function toSnapshot(w: ChatJobWire): ChatJobSnapshot {
 
 const jobPath = (id: string) => `/chat/jobs/${encodeURIComponent(id)}`
 
+// Retain a key after ambiguous transport failures so retrying the same send does not start another job.
+const pendingMutations = new Map<string, { key: string; at: number }>()
+
+async function postChatMutation(path: string, body: object, signal?: AbortSignal): Promise<ChatJobWire> {
+  const fingerprint = JSON.stringify([mutationAuth.getState().user?.id, path, body])
+  const existing = pendingMutations.get(fingerprint)
+  const now = Date.now()
+  if (existing && now - existing.at >= 15 * 60_000) pendingMutations.delete(fingerprint)
+  if (!pendingMutations.has(fingerprint)) {
+    if (pendingMutations.size >= 32) pendingMutations.delete(pendingMutations.keys().next().value!)
+    const key = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('')
+    pendingMutations.set(fingerprint, { key, at: now })
+  }
+  try {
+    const result = await apiClient.post(path, body, { signal, headers: { 'Idempotency-Key': pendingMutations.get(fingerprint)!.key } })
+    pendingMutations.delete(fingerprint)
+    return result as ChatJobWire
+  } catch (error) {
+    const inProgress = error instanceof ApiError && Array.isArray(error.details)
+      && error.details.some((detail) => detail?.type === 'idempotency_in_progress')
+    if (error instanceof ApiError && error.status < 500 && !inProgress) pendingMutations.delete(fingerprint)
+    throw error
+  }
+}
+
 export const httpChatApi: ChatApi = {
   async createJob(input, signal) {
     return toSnapshot(
-      (await apiClient.post(
+      (await postChatMutation(
         '/chat/jobs',
         {
           projectId: input.projectId, videoIds: input.videoIds, prompt: input.prompt,
           ...(input.overlayIds?.length ? { overlayIds: input.overlayIds } : {}),
           ...(input.kind === 'reel' ? { kind: 'reel', mediaIds: input.mediaIds ?? [], ...(input.auto ? { auto: true } : {}) } : {}),
           ...(input.chatId ? { chatId: input.chatId } : {}),
+          ...(input.reuseStyle ? { reuseStyle: input.reuseStyle } : {}),
         },
-        { signal },
+        signal,
       )) as ChatJobWire,
     )
   },
@@ -308,7 +338,7 @@ export const httpChatApi: ChatApi = {
       ...(videoIds && videoIds.length > 0 ? { videoIds } : {}),
       ...(overlayIds && overlayIds.length > 0 ? { overlayIds } : {}),
     }
-    return toSnapshot((await apiClient.post(`${jobPath(jobId)}/followup`, body, { signal })) as ChatJobWire)
+    return toSnapshot((await postChatMutation(`${jobPath(jobId)}/followup`, body, signal)) as ChatJobWire)
   },
   async getJob(jobId, signal) {
     return toSnapshot((await apiClient.get(jobPath(jobId), { signal })) as ChatJobWire)
@@ -317,7 +347,7 @@ export const httpChatApi: ChatApi = {
     return toSnapshot((await apiClient.post(`${jobPath(jobId)}/edit`, { prompt, turn })) as ChatJobWire)
   },
   async retryTurn(jobId) {
-    return toSnapshot((await apiClient.post(`${jobPath(jobId)}/retry`, {})) as ChatJobWire)
+    return toSnapshot((await postChatMutation(`${jobPath(jobId)}/retry`, {})) as ChatJobWire)
   },
   async interrupt(jobId, prompt) {
     return toSnapshot((await apiClient.post(`${jobPath(jobId)}/interrupt`, { prompt })) as ChatJobWire)
@@ -407,5 +437,6 @@ export async function sendStars(stars: number | null, reasons: string[] = []): P
 
 /** The person pressed Download on a finished turn (a quiet signal; a failure never matters). */
 export function sendDownloaded(jobId: string, turn: number): void {
+  logEditActivity('edit.download_clicked', { jobId, turn })
   void apiClient.post(`${jobPath(jobId)}/downloaded`, { turn }).catch(() => undefined)
 }

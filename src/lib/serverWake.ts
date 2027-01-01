@@ -1,10 +1,6 @@
 import { create } from 'zustand'
 
-/**
- * The API sleeps when nobody uses it (AWS stops its only task after ~30 idle minutes) and wakes on the next requests,
- * which takes ~1-3 minutes. While it wakes, the load balancer answers 503 without CORS headers, so the browser sees a
- * network error. Requests in that window wait and retry instead of failing, and `since` drives the "Waking up" banner.
- */
+/** State for deployments where the API scales to zero. */
 export const useServerWake = create<{ since: number | null }>(() => ({ since: null }))
 
 export const WAKE_RETRY_MS = 5_000
@@ -19,7 +15,7 @@ export function isWakeResponse(res: Response): boolean {
 
 /** Only a real browser waits: tests and server rendering fail fast, as before. */
 export function wakeRetryEnabled(): boolean {
-  return typeof window !== 'undefined' && typeof document !== 'undefined'
+  return process.env.NEXT_PUBLIC_API_WAKE_RETRY === '1' && typeof window !== 'undefined' && typeof document !== 'undefined'
 }
 
 export function markWaking(startedAt: number): void {

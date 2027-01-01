@@ -1,6 +1,7 @@
 'use client'
 
 import { sendDownloaded } from './chatApi'
+import type { StyleReuseSource } from './chatTypes'
 import { useRef, useState } from 'react'
 import clsx from 'clsx'
 import { ChevronRight, Download, MinusCircle } from 'lucide-react'
@@ -96,7 +97,10 @@ export function SeenFrames({ analysis }: { analysis: ChatAnalysis }) {
 }
 
 /** The finished video as the side panel shows it: the player, what was left out, Download and Share. (The assistant's words stay in the chat.) */
-export function ResultCard({ msg }: { msg: ChatAssistantMessage & { result: NonNullable<ChatAssistantMessage['result']> } }) {
+export function ResultCard({ msg, onReuseStyle }: {
+  msg: ChatAssistantMessage & { result: NonNullable<ChatAssistantMessage['result']> }
+  onReuseStyle?: (source: StyleReuseSource) => void
+}) {
   const { t } = useT()
   const { result } = msg
   const { notIncluded } = splitReply(msg.reply)
@@ -208,6 +212,16 @@ export function ResultCard({ msg }: { msg: ChatAssistantMessage & { result: NonN
         >
           <Download size={14} strokeWidth={2} aria-hidden /> {preview ? t('chat.mix.download') : t('chat.download')}
         </a>
+        {result.styleReuse === 'enabled' && onReuseStyle && (
+          <button
+            type="button"
+            data-testid="chat-reuse-style"
+            className="inline-flex min-h-9 items-center rounded-full border border-line-strong px-4 text-label font-semibold text-ink-0 hover:bg-surface-3"
+            onClick={() => onReuseStyle({ jobId: msg.jobId, turn: msg.turn })}
+          >
+            {t('chat.reuseStyle.action')}
+          </button>
+        )}
         {!preview && <ShareButton jobId={msg.jobId} turn={msg.turn} />}
         {(duration !== null || result.fileName) && (
           <span className="font-mono text-caption tabular-nums text-ink-4">

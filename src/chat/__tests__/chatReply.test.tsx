@@ -22,6 +22,16 @@ const reply = (over: Partial<ChatAssistantMessage> = {}): ChatAssistantMessage =
 const html = (m: ChatAssistantMessage, chips = true) => renderToStaticMarkup(createElement(Bubble, { msg: m, chips, onSuggest: () => undefined }))
 
 describe('chat replies (mock data only)', () => {
+  it('shows the same-style action for the enabled group only', () => {
+    const card = (styleReuse: 'enabled' | 'control') => {
+      const snap = toSnapshot({ id: 'job-1', turn: 1, state: 'complete', kind: 'edit', previewUrl: '/v/1.mp4', styleReuse })
+      const msg = { ...reply({ kind: 'edit' }), result: snap.result! }
+      return renderToStaticMarkup(createElement(ResultCard, { msg, onReuseStyle: () => undefined }))
+    }
+    expect(card('enabled')).toContain('chat-reuse-style')
+    expect(card('control')).not.toContain('chat-reuse-style')
+  })
+
   it('keeps layout separate from scene checks and shows timestamped caption changes', () => {
     const snap = toSnapshot({
       id: 'job-1', turn: 1, state: 'complete', kind: 'edit', previewUrl: '/v/1.mp4',

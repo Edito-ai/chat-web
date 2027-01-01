@@ -8,6 +8,7 @@ import { IconButton } from '@/components/ui'
 import { useArtifactPanel } from './artifactStore'
 import { versionsOf, type Artifact, type ArtifactKind } from './artifacts'
 import { ResultCard, SeenFrames } from './ResultCard'
+import type { StyleReuseSource } from './chatTypes'
 import { ClipsBoard } from './ClipsBoard'
 import { FramesReview } from './FramesReview'
 import { LookChoice } from './LookChoice'
@@ -20,7 +21,7 @@ const TITLE: Record<ArtifactKind, MessageKey> = {
   seen: 'artifact.seen',
 }
 
-function Body({ artifact }: { artifact: Artifact }) {
+function Body({ artifact, onReuseStyle }: { artifact: Artifact; onReuseStyle?: (source: StyleReuseSource) => void }) {
   const { msg } = artifact
   switch (artifact.kind) {
     case 'look':
@@ -30,7 +31,7 @@ function Body({ artifact }: { artifact: Artifact }) {
     case 'clips':
       return <ClipsBoard msg={msg} />
     case 'video':
-      return msg.result ? <ResultCard msg={{ ...msg, result: msg.result }} /> : null
+      return msg.result ? <ResultCard msg={{ ...msg, result: msg.result }} onReuseStyle={onReuseStyle} /> : null
     case 'seen':
       return msg.analysis ? <SeenFrames analysis={msg.analysis} /> : null
   }
@@ -91,7 +92,7 @@ function usePanelWidth() {
   return { w, onPointerDown, onKeyDown, reset: () => { setW(560); save(560) } }
 }
 
-export function ArtifactPanel({ artifacts }: { artifacts: readonly Artifact[] }) {
+export function ArtifactPanel({ artifacts, onReuseStyle }: { artifacts: readonly Artifact[]; onReuseStyle?: (source: StyleReuseSource) => void }) {
   const { t } = useT()
   const openId = useArtifactPanel((s) => s.openId)
   const { open, close } = useArtifactPanel.getState()
@@ -147,7 +148,7 @@ export function ArtifactPanel({ artifacts }: { artifacts: readonly Artifact[] })
         <IconButton data-testid="chat-artifact-close" icon={X} aria-label={t('artifact.close')} onClick={close} />
       </header>
       <div className="scroll-thin min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
-        <Body key={current.id} artifact={current} />
+        <Body key={current.id} artifact={current} onReuseStyle={onReuseStyle} />
       </div>
     </aside>
   )

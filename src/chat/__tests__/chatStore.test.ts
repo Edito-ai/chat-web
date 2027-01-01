@@ -121,6 +121,22 @@ describe('chat store: attaching', () => {
 })
 
 describe('chat store: sending', () => {
+  it('reuses a style only after selecting new footage and clears the selection after send', async () => {
+    const api = fakeApi(async (id) => running(id))
+    setChatApi(api)
+    const source = { jobId: 'previous-edit', turn: 2 }
+    useChat.getState().setReuseStyle(source)
+    expect(await useChat.getState().send('Same style')).toBe('noMedia')
+    expect(api.createJob).not.toHaveBeenCalled()
+    await useChat.getState().attach([file('next.mp4')])
+    await tick(0)
+    expect(await useChat.getState().send('Same style')).toBeNull()
+    expect(api.createJob).toHaveBeenCalledWith({
+      projectId: 'proj-1', videoIds: ['remote-next.mp4'], prompt: 'Same style', reuseStyle: source,
+    })
+    expect(useChat.getState().reuseStyle).toBeNull()
+  })
+
   it('refuses an empty prompt and does not call the API', async () => {
     const api = fakeApi(async (id) => running(id))
     setChatApi(api)

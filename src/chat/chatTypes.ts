@@ -52,6 +52,8 @@ export interface ChatJobResult {
   /** Where the Download button points; falls back to `videoUrl`. */
   downloadUrl: string | null
   fileName: string | null
+  styleReuse?: 'enabled' | 'control'
+  videoReadyAt?: number
 }
 
 /** A quick reply under an assistant message. `upload` opens the file picker, `library` the library, `send` sends `prompt`. */
@@ -269,7 +271,13 @@ export interface ChatJobSnapshot {
   source?: ClipsSource | null
 }
 
+export interface StyleReuseSource {
+  jobId: string
+  turn: number
+}
+
 export interface CreateChatJobInput {
+  reuseStyle?: StyleReuseSource
   projectId: string
   /** Backend ids of the videos uploaded for THIS message (empty on a follow-up). */
   videoIds: string[]

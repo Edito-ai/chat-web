@@ -254,6 +254,19 @@ export function ChatScreen() {
     void attach(Array.from(e.dataTransfer.files))
   }
 
+  const reuseStyle = useChat((s) => s.reuseStyle)
+  const startWithStyle = (source: { jobId: string; turn: number }) => {
+    if (!requireAuth()) return
+    startFresh()
+    useChat.getState().setReuseStyle(source)
+    setText(t('chat.reuseStyle.prompt'))
+    setProblem(null)
+    setView('chat')
+    setDrawer(false)
+    useArtifactPanel.getState().close()
+    fileRef.current?.click()
+  }
+
   const startNew = () => {
     setDrawer(false)
     setView('chat')
@@ -268,7 +281,7 @@ export function ChatScreen() {
     void openJob(jobId)
   }
 
-  const sendDisabled = busy || sendBlocked || uploading
+  const sendDisabled = busy || sendBlocked || uploading || (!!reuseStyle && !attachments.length)
   const needCredit = actionError !== null && isSubscriptionRequired(actionError)
   const showTopError = actionError !== null && lostJobId === null
 
@@ -494,6 +507,28 @@ export function ChatScreen() {
                 {t('chat.remote', { server: remote })}
               </p>
             )}
+            {reuseStyle && (
+              <div className="flex items-center justify-between gap-3 px-2 pb-2 text-label text-ink-2">
+                <span>{t('chat.reuseStyle.active')}</span>
+                <button type="button" className="text-ink-1 underline" onClick={() => {
+                  useChat.getState().setReuseStyle(null)
+                  setText((current) => current === t('chat.reuseStyle.prompt') ? '' : current)
+                }}>{t('chat.reuseStyle.clear')}</button>
+              </div>
+            )}
+            {!reuseStyle && !messages.length && !text.trim() && attachments.some((attachment) => attachment.state === 'ready') && (
+              <div className="flex flex-wrap gap-2 px-2 pb-2">
+                {(['clean', 'reel', 'captions'] as const).map((preset) => (
+                  <button type="button" key={preset} className="rounded-full border border-line-strong px-3 py-2 text-label text-ink-1 hover:bg-surface-3"
+                    onClick={() => {
+                      setText(t(`chat.firstEdit.${preset}.prompt`))
+                      textareaRef.current?.focus()
+                    }}>
+                    {t(`chat.firstEdit.${preset}.label`)}
+                  </button>
+                ))}
+              </div>
+            )}
             <Composer
               text={text}
               onText={(v) => {
@@ -557,7 +592,7 @@ export function ChatScreen() {
         </div>
       </div>
 
-      <ArtifactPanel artifacts={artifacts} />
+      <ArtifactPanel artifacts={artifacts} onReuseStyle={active || busy || text.trim() || attachments.length || pictures.length ? undefined : startWithStyle} />
       </div>
 
       {/* Signed-in users get the dialogs from the profile menu. */}
