@@ -527,7 +527,8 @@ export const en = {
   'credit.err.invalid': 'That phone number does not look valid. Check it and include the country code.',
   'credit.err.used': 'This phone number already received the free credit. Email hello@trybroll.com if this is a mistake.',
   'credit.err.notVerified': 'Verify your email first, then claim your free credit.',
-  'chat.needCredit': 'You need credits to make this video. Claim your free credit above, or choose a plan from your profile menu.',
+  'chat.upgrade.noPlan': 'You need a plan to keep going. Upgrade to send your message.',
+  'chat.upgrade.limit': "You've reached your plan's limit. Upgrade to keep going.",
   'chat.error.title': 'This edit did not finish',
   'chat.error.next': 'Send your message again, or change what you asked for.',
 
@@ -635,7 +636,7 @@ export const en = {
   'pricing.upgradeTo': "Upgrade to {name}",
   'pricing.cancel.cta': "Cancel subscription",
   'pricing.cancel.title': "Cancel your subscription?",
-  'pricing.cancel.body': "Your plan stops right away and you will not be charged again. You can pick a plan again any time.",
+  'pricing.cancel.body': "Your auto-pay stops right away and you will not be charged again. Payments are non-refundable. You can pick a plan again any time.",
   'pricing.cancel.confirm': "Cancel subscription",
   'pricing.cancel.keep': "Keep it",
   'pricing.cancelled': "Your subscription is cancelled. You will not be charged again.",

@@ -162,13 +162,15 @@ describe('the onboarding screen of a new person', () => {
     expect(host.textContent).toContain(translate('en', 'onb.finish'))
   })
 
-  it('finishing sends everything with the proof token and the consent, then shows the party popup with the credit', async () => {
+  it('finishes signup with a Swedish phone number, the proof token and consent, then shows the credit', async () => {
     answer = (url) =>
       url.endsWith('/auth/signup/complete')
         ? json(201, { user: { id: 'u', email: 'new@user.com', name: 'Asha K', needsOnboarding: false }, accessToken: 'a', refreshToken: 'r', credit: { status: 'granted', usd: 1, tokens: 750000 } })
         : json(404, {})
     await mount()
-    await type('phone', '98123 45670')
+    expect(host.querySelector('select[name="cc"] option[value="+46"]')).not.toBeNull()
+    await type('cc', '+46')
+    await type('phone', '070-123 45 67')
     await next()
     await press(chip('Reels / Shorts'))
     await press(chip('Solo creator'))
@@ -181,7 +183,7 @@ describe('the onboarding screen of a new person', () => {
     await flush()
     const call = calls.find((c) => c.url.endsWith('/auth/signup/complete'))!
     expect(call.body).toEqual({
-      signupToken: NEW.signupToken, name: 'Asha K', phone: '+919812345670', contentTypes: ['Reels / Shorts'], professionTypes: ['Solo creator'],
+      signupToken: NEW.signupToken, name: 'Asha K', phone: '+46701234567', contentTypes: ['Reels / Shorts'], professionTypes: ['Solo creator'],
       socialPlatforms: ['YouTube'], socialHandle: '@asha', followersCount: 12000, legalConsent: { termsVersion: '2', privacyVersion: '3' },
     })
     expect(useAuth.getState().status).toBe('authenticated')

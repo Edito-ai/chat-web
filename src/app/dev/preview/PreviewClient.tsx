@@ -216,6 +216,7 @@ export function PreviewClient({ scenario, open, locale = 'en' }: { scenario: str
       try {
         localStorage.removeItem('edito.chat-web.auth.v1')
         localStorage.removeItem('edito.chat-web.chat.v1')
+        localStorage.removeItem('edito.chat-web.account.v1')
       } catch {
         // nothing to clean
       }
