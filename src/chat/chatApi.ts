@@ -11,6 +11,8 @@ export interface ChatJobWire {
   id: string
   videoIds?: string[]
   reel?: boolean
+  /** Made from our sample video, not the person's own. */
+  sample?: boolean
   state?: string
   message?: string | null
   progress?: number | null
@@ -91,6 +93,8 @@ export interface ChatJobWire {
     secondsLeft?: number
     seconds?: number
     round?: number
+    /** The video is already being made while the frames are shown (backend2 B2_FRAMES_REVIEW_EARLY_RENDER): no countdown. */
+    rendering?: boolean
     frames?: { n?: number; t?: number; template?: string; imageUrl?: string }[]
     /** The live preview page for the plan on screen (backend2 renderer/player); absent until its files are ready. */
     player?: { url?: string; version?: string; bytes?: number } | null
@@ -199,7 +203,7 @@ export function toFramesReview(raw: ChatJobWire['framesReview'], receivedAt = Da
   const secondsLeft = typeof raw.secondsLeft === 'number' ? Math.max(0, raw.secondsLeft) : 0
   return {
     open: true, secondsLeft, seconds: typeof raw.seconds === 'number' ? raw.seconds : secondsLeft, receivedAt,
-    round: typeof raw.round === 'number' ? raw.round : 1, frames, player: toLivePlayer(raw.player),
+    round: typeof raw.round === 'number' ? raw.round : 1, frames, player: toLivePlayer(raw.player), rendering: raw.rendering === true,
   }
 }
 
@@ -433,6 +437,16 @@ export async function getStarsDue(): Promise<boolean> {
 /** Their answer, 1 to 5, with what they did not like; `null` = closed without one (they are not asked again either way). */
 export async function sendStars(stars: number | null, reasons: string[] = []): Promise<void> {
   await apiClient.post('/chat/stars', { stars, reasons })
+}
+
+/** Is "Try with a sample video" on offer for this person? (No chats yet, never used it, and there is an approved sample.) */
+export async function getSampleOffer(signal?: AbortSignal): Promise<boolean> {
+  return ((await apiClient.get('/chat/sample', { signal })) as { available?: boolean }).available === true
+}
+
+/** Start the edit of the sample video; resolves with its chat's id. 409 `sample_used` = they had theirs (`details.jobId`). */
+export async function startSampleJob(projectId: string, language: string): Promise<string> {
+  return ((await apiClient.post('/chat/sample', { projectId, language })) as ChatJobWire).id
 }
 
 /** The person pressed Download on a finished turn (a quiet signal; a failure never matters). */

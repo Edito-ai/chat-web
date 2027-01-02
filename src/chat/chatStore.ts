@@ -7,7 +7,7 @@ import { useAuth } from '@/auth/authStore'
 import { trackChatEvent } from '@/lib/analytics'
 import { ApiError } from '@/lib/apiClient'
 import { userMessage } from '@/lib/friendlyError'
-import { getChatApi, toSnapshot, type LibraryVideo } from './chatApi'
+import { getChatApi, startSampleJob, toSnapshot, type LibraryVideo } from './chatApi'
 import { createChatProject, deleteAsset, uploadPicture, uploadVideo } from './chatUploads'
 import { looksLikeVideo, probeVideo, type VideoProbe } from './probe'
 import { shapeFor } from './projectShape'
@@ -159,6 +159,8 @@ interface ChatState {
   reuseStyle: StyleReuseSource | null
   setReuseStyle: (source: StyleReuseSource | null) => void
   startFresh: () => void
+  /** Edit our sample video: a normal edit in a new chat, which opens. Once per person (the server decides). */
+  startSample: (language: string) => Promise<void>
   retryPolling: () => void
   /** Remember the person's rating on a finished turn's message, so it is still there after a reload (messages are kept in storage). */
   setFeedback: (messageId: string, feedback: ChatAssistantMessage['feedback']) => void
@@ -1011,6 +1013,29 @@ export const useChat = create<ChatState>()(
         // A video that was uploaded for a message that never got sent would stay orphaned in the project.
         for (const a of get().attachments) if (a.videoId) void deleteAsset(a.videoId)
         set({ ...EMPTY_CHAT, userId: currentUserId(), busy: false })
+      },
+
+      startSample: async (language) => {
+        if (get().busy || get().messages.length > 0) return
+        set({ busy: true, actionError: null })
+        let jobId: string | undefined
+        try {
+          let projectId = get().projectId
+          if (!projectId) {
+            projectId = await createChatProject(shapeFor(null, null))
+            set({ projectId, userId: currentUserId() })
+          }
+          jobId = await startSampleJob(projectId, language)
+          trackChatEvent('ai_prompt_sent', { follow_up: false, attachments: 0, turn: 1, sample: true })
+        } catch (e) {
+          // pressed in another tab too: show the edit that press started
+          if (e instanceof ApiError && e.code === 'sample_used') jobId = (e.details as { jobId?: string } | undefined)?.jobId
+          if (!jobId) set({ actionError: e })
+        } finally {
+          set({ busy: false })
+        }
+        if (jobId) await get().openJob(jobId)
+        void get().loadHistory()
       },
 
       newChat: async () => {

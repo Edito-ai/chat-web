@@ -282,6 +282,9 @@ export function Sidebar({ items, loadState, signedIn, restoring, activeJobId, no
                       >
                         <StatusDot status={item.status} />
                         <span className="min-w-0 flex-1 truncate text-body">{item.title}</span>
+                        {item.sample && (
+                          <span data-testid={`chat-sample-${item.jobId}`} className="shrink-0 rounded bg-white/10 px-1.5 text-caption text-ink-3">{t('chat.sample.badge')}</span>
+                        )}
                         {item.pinned && <Pin size={11} aria-label={t('nav.group.pinned')} className="shrink-0 text-ink-4" />}
                         <span className="shrink-0 font-mono text-caption tabular-nums text-ink-4">
                           {stamp(item.updatedAt, now, locale)}
