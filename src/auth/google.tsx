@@ -69,9 +69,10 @@ function GoogleLogo() {
 /**
  * "Continue with Google". With a client id it is Google's own button (it must be Google's: that is what hands over a signed ID
  * token). Without one, or when Google's script cannot load, the same-looking button is still there and says why it does not work,
- * instead of leaving a gap: the email code below it is always the way in.
+ * instead of leaving a gap: the email code below it is always the way in. `busy` = Google answered and the sign-in is being
+ * finished: Google's button cannot show that, so ours takes its place and says so.
  */
-export function GoogleButton({ onCredential, disabled = false }: { onCredential: (idToken: string) => void; disabled?: boolean }) {
+export function GoogleButton({ onCredential, disabled = false, busy = false }: { onCredential: (idToken: string) => void; disabled?: boolean; busy?: boolean }) {
   const { t } = useT()
   const root = useRef<HTMLDivElement | null>(null)
   // Google's button takes a width in pixels (200-400), not "100%": it is measured so it lines up with the fields below it.
@@ -169,25 +170,25 @@ export function GoogleButton({ onCredential, disabled = false }: { onCredential:
       {real && (
         <div
           className={`flex justify-center transition-opacity duration-150 ${
-            state === 'ready' ? 'opacity-100' : 'pointer-events-none absolute inset-0 opacity-0'
+            state === 'ready' && !busy ? 'opacity-100' : 'pointer-events-none absolute inset-0 opacity-0'
           } ${disabled || isPrompting ? 'pointer-events-none opacity-50' : ''}`}
         >
           {/* light on purpose: in a dark colour scheme the browser paints a white box behind Google's iframe */}
           <div ref={box} className="min-h-10 [color-scheme:light]" />
         </div>
       )}
-      {(!real || state !== 'ready') && (
+      {(!real || state !== 'ready' || busy) && (
         <>
           <button
             type="button"
             data-testid="auth-google-button"
-            disabled={disabled || isPrompting}
-            aria-busy={real && (state === 'loading' || isPrompting)}
+            disabled={disabled || busy || isPrompting}
+            aria-busy={busy || (real && (state === 'loading' || isPrompting))}
             onClick={handleClickFallback}
             className="inline-flex h-11 w-full items-center justify-center gap-3 rounded-full border border-white/15 bg-white/[0.06] px-4 text-body font-semibold text-ink-0 transition-colors hover:bg-white/[0.11] disabled:opacity-50"
           >
-            {isPrompting ? <Loader2 size={18} className="animate-spin text-ink-2" /> : <GoogleLogo />}
-            {t('auth.google')}
+            {busy || isPrompting ? <Loader2 size={18} className="animate-spin text-ink-2" /> : <GoogleLogo />}
+            {t(busy ? 'auth.google.busy' : 'auth.google')}
           </button>
           {said && (
             <p role="status" data-testid="auth-google-note" className="text-center text-label text-ink-3">
