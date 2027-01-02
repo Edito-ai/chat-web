@@ -16,6 +16,8 @@ export interface HistoryItem {
   updatedAt: number
   /** Pinned to the top of the list. */
   pinned: boolean
+  /** Made from our sample video. */
+  sample?: boolean
 }
 
 export type HistoryGroupId = 'pinned' | 'today' | 'yesterday' | 'week' | 'older'
@@ -47,6 +49,7 @@ export function toHistoryItem(w: ChatJobWire): HistoryItem {
     createdAt,
     updatedAt: Number.isFinite(updated) ? updated : createdAt,
     pinned: w.pinned === true,
+    ...(w.sample === true ? { sample: true } : {}),
   }
 }
 

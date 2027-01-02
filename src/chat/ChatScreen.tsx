@@ -23,6 +23,7 @@ import { useArtifactHistory } from './useArtifactHistory'
 import { listArtifacts, opensByItself } from './artifacts'
 import { Composer } from './Composer'
 import { LibraryPage } from './LibraryPage'
+import { SampleVideoButton } from './SampleVideoButton'
 import { Sidebar } from './Sidebar'
 import { useNow } from './ActivityPanel'
 import { NeedPlanNotice } from './NeedPlanNotice'
@@ -75,7 +76,7 @@ function greetKey(d = new Date()): MessageKey {
 
 export function ChatScreen() {
   useArtifactHistory()
-  const { t } = useT()
+  const { t, locale } = useT()
   const messages = useChat((s) => s.messages)
   const attachments = useChat((s) => s.attachments)
   const pictures = useChat((s) => s.pictures)
@@ -518,6 +519,12 @@ export function ChatScreen() {
               queued={queued}
               onRemoveQueued={removeQueued}
             />
+            {empty && signedIn && historyState === 'ready' && history.length === 0 && attachments.length === 0 && pictures.length === 0 && !reelMode && (
+              <SampleVideoButton
+                busy={busy}
+                onStart={async () => (upgrade.exhausted ? upgrade.open() : useChat.getState().startSample(locale))}
+              />
+            )}
             {empty && (
               <ul className="mt-5 hidden animate-rise gap-2.5 sm:grid sm:grid-cols-3" aria-label={t('chat.starter.aria')}>
                 {STARTERS.map(({ id, Icon }) => (
