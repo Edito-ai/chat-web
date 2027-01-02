@@ -7,6 +7,8 @@ import { useAuth } from '../authStore'
 import { loadPendingCode, savePendingCode } from '../pendingCode'
 import { translate } from '@/i18n'
 
+vi.mock('@/lib/env', async (actual) => ({ ...(await actual<typeof import('@/lib/env')>()), get GOOGLE_CLIENT_ID() { return window.google ? 'client' : '' } }))
+
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 let host: HTMLDivElement
@@ -55,6 +57,7 @@ afterEach(async () => {
   await act(async () => root.unmount())
   host.remove()
   vi.unstubAllGlobals()
+  vi.restoreAllMocks()
   vi.useRealTimers()
 })
 
@@ -92,6 +95,71 @@ describe('the sign-in screen has no password', () => {
     expect(title()).toBe(translate('en', 'auth.title.code'))
     expect(host.textContent).toContain('new@user.com')
     expect(loadPendingCode()).toBe('new@user.com')
+  })
+})
+
+describe('only the button that was pressed says it is working', () => {
+  const button = (id: string) => host.querySelector(`[data-testid="${id}"]`) as HTMLButtonElement
+  const spins = (el: Element) => el.querySelector('.animate-spin') !== null
+  let fail: () => void
+
+  /** Every request hangs until `fail()`, so the screen can be looked at while it waits. */
+  const hang = () => vi.stubGlobal('fetch', () => new Promise<Response>((done) => (fail = () => done(json(500, { error: 'nope' })))))
+
+  /** Google's script, already loaded; returns what hands over the signed token. */
+  const fakeGoogle = () => {
+    let callback: (r: { credential?: string }) => void = () => {}
+    vi.stubGlobal('google', { accounts: { id: { initialize: (cfg: { callback: typeof callback }) => (callback = cfg.callback), renderButton: () => {} } } })
+    return () => callback({ credential: 'token' })
+  }
+
+  it('Google: its own button says so, the email button stays as it was, and both come back after a failure', async () => {
+    const answer = fakeGoogle()
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(360)
+    hang()
+    await mount()
+    await flush()
+    await type('email', 'new@user.com')
+    expect(button('auth-google-button')).toBeNull() // Google's own button is showing
+    await act(async () => answer())
+    expect(button('auth-google-button').textContent).toBe(translate('en', 'auth.google.busy'))
+    expect(spins(button('auth-google-button'))).toBe(true)
+    expect(button('auth-submit').textContent).toBe(translate('en', 'auth.sendCode'))
+    expect(spins(button('auth-submit'))).toBe(false)
+    expect(button('auth-submit').disabled).toBe(true)
+    await act(async () => fail())
+    await flush()
+    expect(button('auth-google-button')).toBeNull()
+    expect(button('auth-submit').disabled).toBe(false)
+  })
+
+  it('email: "Sending code..." on the email button only', async () => {
+    hang()
+    await mount()
+    await type('email', 'new@user.com')
+    await submit()
+    expect(button('auth-submit').textContent).toBe(translate('en', 'auth.sendingCode'))
+    expect(spins(button('auth-submit'))).toBe(true)
+    expect(spins(host.querySelector('[data-testid="auth-google"]')!)).toBe(false)
+  })
+
+  it('code: "Signing in..." while the code is checked', async () => {
+    savePendingCode('new@user.com')
+    hang()
+    await mount()
+    await type('code', '123456')
+    expect(button('auth-submit').textContent).toBe(translate('en', 'auth.signingIn'))
+    expect(button('auth-resend').textContent).toBe(translate('en', 'auth.resend'))
+  })
+
+  it('a new code: the resend link says so, not the verify button', async () => {
+    savePendingCode('new@user.com')
+    hang()
+    await mount()
+    await click(button('auth-resend'))
+    expect(button('auth-resend').textContent).toBe(translate('en', 'auth.sendingCode'))
+    expect(button('auth-submit').textContent).toBe(translate('en', 'auth.verify'))
+    expect(spins(button('auth-submit'))).toBe(false)
   })
 })
 

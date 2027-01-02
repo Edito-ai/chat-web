@@ -12,6 +12,8 @@ import { GoogleButton } from './google'
 import { clearPendingCode, loadPendingCode, savePendingCode } from './pendingCode'
 
 type Mode = 'start' | 'code'
+/** What the person last asked for: while the store is loading, only that button says so. */
+type Action = 'google' | 'send' | 'resend' | 'verify'
 
 /** A new code for the same address is not sent sooner than this (the server holds the same line). */
 export const RESEND_SECONDS = 45
@@ -34,6 +36,8 @@ export function AuthScreen({ initialMode = 'login' }: { initialMode?: 'login' | 
   const [notice, setNotice] = useState<string | null>(null)
   const [resendIn, setResendIn] = useState(0)
   const verifying = useRef(false)
+  const [action, setAction] = useState<Action | null>(null)
+  const busy = loading ? action : null
 
   // Back from the mail app (on a phone the tab is often reloaded meanwhile): the code step, not an empty form.
   useEffect(() => {
@@ -54,6 +58,7 @@ export function AuthScreen({ initialMode = 'login' }: { initialMode?: 'login' | 
   const sendCode = async (e?: FormEvent) => {
     e?.preventDefault()
     setNotice(null)
+    setAction('send')
     try {
       await requestLoginCode(email.trim())
       savePendingCode(email.trim()) // a code is on its way: survive a reload while they read their mail
@@ -70,6 +75,7 @@ export function AuthScreen({ initialMode = 'login' }: { initialMode?: 'login' | 
       if (verifying.current) return
       verifying.current = true
       setNotice(null)
+      setAction('verify')
       try {
         await loginWithCode(email.trim(), value)
         clearPendingCode()
@@ -85,6 +91,7 @@ export function AuthScreen({ initialMode = 'login' }: { initialMode?: 'login' | 
   const resend = async () => {
     if (resendIn > 0) return
     setNotice(null)
+    setAction('resend')
     try {
       await requestLoginCode(email.trim())
       savePendingCode(email.trim())
@@ -98,6 +105,7 @@ export function AuthScreen({ initialMode = 'login' }: { initialMode?: 'login' | 
   const onGoogle = useCallback(
     async (idToken: string) => {
       setNotice(null)
+      setAction('google')
       try {
         await loginWithGoogle(idToken)
         clearPendingCode()
@@ -140,7 +148,7 @@ export function AuthScreen({ initialMode = 'login' }: { initialMode?: 'login' | 
 
         {mode === 'start' ? (
           <div className="space-y-4">
-            <GoogleButton onCredential={(tok) => void onGoogle(tok)} disabled={loading} />
+            <GoogleButton onCredential={(tok) => void onGoogle(tok)} disabled={loading} busy={busy === 'google'} />
             <div className="flex items-center gap-3 text-caption uppercase tracking-[0.14em] text-ink-4">
               <span className="h-px flex-1 bg-white/10" />
               {t('auth.or')}
@@ -166,8 +174,8 @@ export function AuthScreen({ initialMode = 'login' }: { initialMode?: 'login' | 
               </label>
               {error && <InlineError message={error} />}
               <Button type="submit" variant="primary" className="h-11 w-full" disabled={loading || !emailOk} data-testid="auth-submit">
-                {loading && <Loader2 size={14} className="animate-spin" aria-hidden />}
-                {t('auth.sendCode')}
+                {busy === 'send' && <Loader2 size={14} className="animate-spin" aria-hidden />}
+                {t(busy === 'send' ? 'auth.sendingCode' : 'auth.sendCode')}
               </Button>
             </form>
           </div>
@@ -205,8 +213,8 @@ export function AuthScreen({ initialMode = 'login' }: { initialMode?: 'login' | 
               </p>
             )}
             <Button type="submit" variant="primary" className="h-11 w-full" disabled={loading || code.length !== CODE_LENGTH} data-testid="auth-submit">
-              {loading && <Loader2 size={14} className="animate-spin" aria-hidden />}
-              {t('auth.verify')}
+              {busy === 'verify' && <Loader2 size={14} className="animate-spin" aria-hidden />}
+              {t(busy === 'verify' ? 'auth.signingIn' : 'auth.verify')}
             </Button>
             <div className="flex flex-col items-center gap-1 text-label">
               <button
@@ -216,7 +224,7 @@ export function AuthScreen({ initialMode = 'login' }: { initialMode?: 'login' | 
                 className="rounded px-1 py-1 text-ink-1 underline-offset-2 enabled:hover:underline disabled:text-ink-4"
                 onClick={() => void resend()}
               >
-                {resendIn > 0 ? t('auth.resendIn', { s: resendIn }) : t('auth.resend')}
+                {busy === 'resend' ? t('auth.sendingCode') : resendIn > 0 ? t('auth.resendIn', { s: resendIn }) : t('auth.resend')}
               </button>
               <button type="button" className="inline-flex items-center gap-1 rounded px-1 py-1 text-ink-3 underline-offset-2 hover:text-ink-1 hover:underline" onClick={back}>
                 <ArrowLeft size={12} aria-hidden /> {t('auth.back')}
