@@ -50,7 +50,7 @@ export function ProductTour() {
   const { t } = useT()
   const active = useTour((s) => s.active)
   const index = useTour((s) => s.index)
-  const mobile = useMedia('(max-width: 767px)')
+  const mobile = useMedia('(max-width: 1279px)')
   const small = useMedia('(max-width: 639px)')
   const [mounted, setMounted] = useState(false)
   const [rect, setRect] = useState<Box | null>(null)

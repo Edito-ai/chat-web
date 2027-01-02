@@ -53,7 +53,7 @@ export function createArtifactHistory(
   restoreRoute?: (url: string) => void,
 ) {
   const history = win.history
-  const media = win.matchMedia('(max-width: 767px)')
+  const media = win.matchMedia('(max-width: 1279px)')
   let push = history.pushState
   let replace = history.replaceState
   let attached = false

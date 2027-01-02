@@ -2,7 +2,6 @@ import { logActivity as logEditActivity } from '@/lib/activity'
 import type { StyleReuseSource } from './chatTypes'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import { turnResult } from './versions'
 import { useAuth } from '@/auth/authStore'
 import { trackChatEvent } from '@/lib/analytics'
 import { ApiError } from '@/lib/apiClient'
@@ -13,7 +12,7 @@ import { looksLikeVideo, probeVideo, type VideoProbe } from './probe'
 import { shapeFor } from './projectShape'
 import { uploadLimitProblem } from './uploadLimits'
 import {
-  activeAssistant, applySnapshot, capMessages, finishLocally, isTerminal, lastCompleted, newAssistant,
+  activeAssistant, applySnapshot, capMessages, finishLocally, isTerminal, newAssistant,
 } from './chatState'
 import type { ChatAssistantMessage, ChatJobSnapshot, ChatMessage, ChatQuestion, ClipItem, QuestionAnswer, QueuedMessage } from './chatTypes'
 import { getClipsApi, type ClipPatch } from './clips'
@@ -99,6 +98,8 @@ interface ChatState {
   patchClip: (jobId: string, clip: ClipItem) => void
   /** Reading the picked files / creating the project / creating the job. */
   busy: boolean
+  /** Detail fetch for the selected chat; independent of sending or uploading. Not persisted. */
+  loadingJobId: string | null
   /** The last thing that went wrong outside a job (upload, create). Any thrown value. */
   actionError: unknown
   /** Set when polling gave up on this job; Retry resumes it. */
@@ -113,7 +114,7 @@ interface ChatState {
   /** Delete a chat: gone from the list at once; if it is the open one the screen starts a fresh chat. */
   deleteChat: (jobId: string) => Promise<void>
   /** Opens a past chat: rebuilds its messages from the job's turns and resumes polling if it is still running. */
-  openJob: (jobId: string) => Promise<void>
+  openJob: (jobId: string, refresh?: boolean) => Promise<void>
 
   attach: (files: File[]) => Promise<void>
   /** Take a picture off the next message (its upload is kept in the library, like a removed video chip). */
@@ -169,6 +170,12 @@ interface ChatState {
 }
 
 let pollCtl: AbortController | null = null
+let selectionCtl: AbortController | null = null
+let accountGeneration = 0
+function invalidateSelection(): void {
+  selectionCtl?.abort()
+  selectionCtl = null
+}
 /** In-flight uploads by attachment id. */
 const uploads = new Map<string, AbortController>()
 let idCounter = 0
@@ -422,6 +429,7 @@ const EMPTY_CHAT = {
   projectId: null, jobId: null,
   canFollowUp: false, remote: null as string | null, videoIds: [] as string[], actionError: null, pollLostJobId: null,
   queue: [] as QueuedMessage[],
+  loadingJobId: null as string | null,
 }
 
 export const useChat = create<ChatState>()(
@@ -447,6 +455,7 @@ export const useChat = create<ChatState>()(
       placementJobId: null,
       queue: [],
       busy: false,
+      loadingJobId: null,
       actionError: null,
       pollLostJobId: null,
       history: [],
@@ -486,13 +495,16 @@ export const useChat = create<ChatState>()(
       patchClip: (jobId, clip) => replaceClip(jobId, clip),
 
       loadHistory: async () => {
-        if (!currentUserId()) return
+        const userId = currentUserId()
+        const generation = accountGeneration
+        if (!userId) return
         set({ historyState: get().history.length > 0 ? 'ready' : 'loading' })
         try {
           const rows = await getHistoryApi().list(50)
+          if (currentUserId() !== userId || generation !== accountGeneration) return
           set({ history: rows.map(toHistoryItem).filter((h) => h.title !== ''), historyState: 'ready' })
         } catch {
-          set({ historyState: 'error' })
+          if (currentUserId() === userId && generation === accountGeneration) set({ historyState: 'error' })
         }
       },
 
@@ -511,6 +523,7 @@ export const useChat = create<ChatState>()(
         const before = get().history
         set({ history: before.filter((h) => h.jobId !== jobId) })
         if (get().jobId === jobId) {
+          invalidateSelection()
           stopPolling()
           abortUploads()
           set({ ...EMPTY_CHAT })
@@ -522,25 +535,39 @@ export const useChat = create<ChatState>()(
         }
       },
 
-      openJob: async (jobId) => {
+      openJob: async (jobId, refresh = false) => {
         if (get().busy) return
-        set({ busy: true, actionError: null })
+        const userId = currentUserId()
+        if (!userId) return
+        invalidateSelection()
+        const ctl = new AbortController()
+        selectionCtl = ctl
+        const valid = () => selectionCtl === ctl && !ctl.signal.aborted && currentUserId() === userId && get().jobId === jobId
+        stopPolling()
+        abortUploads()
+        set(refresh
+          ? { loadingJobId: jobId, actionError: null }
+          : { ...EMPTY_CHAT, jobId, userId, loadingJobId: jobId })
         try {
-          const wire = await getHistoryApi().get(jobId)
-          stopPolling()
-          abortUploads()
+          const wire = await getHistoryApi().get(jobId, ctl.signal)
+          if (!valid()) return
           const messages = rebuildMessages(wire)
           const snap = toSnapshot(wire)
           set({
-            ...EMPTY_CHAT, messages, jobId: wire.id, projectId: wire.projectId ?? null, userId: currentUserId(),
+            ...EMPTY_CHAT, messages, jobId: wire.id, projectId: wire.projectId ?? null, userId,
             canFollowUp: snap.canFollowUp, reelJob: snap.reel === true, remote: snap.remote ?? null, videoIds: snap.videoIds,
+            queue: refresh ? get().queue : [],
           })
           absorb(snap)
           if (!isTerminal(snap.status)) void pollJob(wire.id)
         } catch (e) {
-          set({ actionError: e })
+          // A reload may keep its own cached transcript if refreshing fails, as resume did before.
+          if (valid() && !refresh) set({ actionError: e })
         } finally {
-          set({ busy: false })
+          if (valid()) {
+            selectionCtl = null
+            set({ loadingJobId: null })
+          }
         }
       },
 
@@ -652,6 +679,7 @@ export const useChat = create<ChatState>()(
       },
 
       send: async (rawPrompt, whenBusy) => {
+        if (get().loadingJobId) return null
         // a message that asks for a reel and comes with a photo: the photo is part of the reel
         if (!get().reuseStyle && !get().reelMode && !get().reelJob && get().pictures.length > 0 && REEL_WORD.test(rawPrompt)) {
           set((s) => ({ reelMode: true, reelPictures: [...s.reelPictures, ...s.pictures], pictures: [] }))
@@ -961,37 +989,10 @@ export const useChat = create<ChatState>()(
         const s = get()
         // Another account's transcript must never show up after a sign-in change.
         if (s.userId && s.userId !== currentUserId()) {
-          set({ ...EMPTY_CHAT, userId: null })
+          get().reset()
           return
         }
-        const active = activeAssistant(s.messages)
-        if (active) {
-          if (!pollCtl) void pollJob(active.jobId)
-          return
-        }
-        // Finished videos carry URLs that may have expired while the tab was closed.
-        const done = lastCompleted(s.messages)
-        if (!done) return
-        try {
-          const snap = await getChatApi().getJob(done.jobId)
-          // Only the newest turn has a fresh link; earlier turns keep what they have.
-          if (snap.status === 'complete' && snap.result && snap.turn === done.turn) {
-            const result = snap.result
-            set((cur) => ({
-              messages: cur.messages.map((m) => {
-                if (m.role !== 'assistant' || m.jobId !== done.jobId) return m
-                if (m.turn === done.turn) return { ...m, result }
-                // an earlier turn (also one saved with the old shared address) plays its own video
-                if (m.status !== 'complete' || m.kind === 'chat' || m.kind === 'clips') return m
-                const own = turnResult(result, done.turn, m.turn)
-                return own ? { ...m, result: own } : m
-              }),
-            }))
-            absorb(snap)
-          }
-        } catch {
-          // Keep the stored URL; playback will say if it no longer works.
-        }
+        if (s.jobId && !s.loadingJobId) await get().openJob(s.jobId, true)
       },
 
       setFeedback: (messageId, feedback) =>
@@ -1006,6 +1007,7 @@ export const useChat = create<ChatState>()(
       setReuseStyle: (source) => set({ reuseStyle: source }),
 
       startFresh: () => {
+        invalidateSelection()
         stopPolling()
         abortUploads()
         // A video that was uploaded for a message that never got sent would stay orphaned in the project.
@@ -1014,12 +1016,15 @@ export const useChat = create<ChatState>()(
       },
 
       newChat: async () => {
+        invalidateSelection()
+        set({ loadingJobId: null })
         await get().cancel()
         abortUploads()
         set({ ...EMPTY_CHAT })
       },
 
       reset: () => {
+        invalidateSelection()
         stopPolling()
         abortUploads()
         set({ ...EMPTY_CHAT, userId: null, busy: false, history: [], historyState: 'idle' })
@@ -1100,3 +1105,11 @@ export const useChat = create<ChatState>()(
     },
   ),
 )
+
+// Invalidate in-flight detail requests even when the account changes without ChatScreen's sign-out handler.
+useAuth.subscribe((state, previous) => {
+  if (state.user?.id !== previous.user?.id) {
+    accountGeneration++
+    useChat.getState().reset()
+  }
+})
