@@ -23,6 +23,9 @@ export function kindOf(m: ChatAssistantMessage): ArtifactKind | null {
   return null
 }
 
+/** The frames of a video that is already rendering: nothing waits for the person, but a change can still be typed. */
+export const isRenderingFrames = (a: Artifact | undefined): boolean => a?.kind === 'frames' && a.msg.framesReview?.rendering === true
+
 /** Everything in a chat that lives in the panel, oldest first, with its version number. */
 export function listArtifacts(messages: readonly ChatMessage[]): Artifact[] {
   const counts: Record<string, number> = {}

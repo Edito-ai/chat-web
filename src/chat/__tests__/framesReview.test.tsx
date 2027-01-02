@@ -3,8 +3,10 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { toFramesReview, toSnapshot } from '../chatApi'
 import { applySnapshot, newAssistant } from '../chatState'
+import { ArtifactChip } from '../ArtifactChip'
+import { listArtifacts } from '../artifacts'
 import { FramesReview } from '../FramesReview'
-import type { ChatAssistantMessage } from '../chatTypes'
+import type { ChatAssistantMessage, ChatMessage } from '../chatTypes'
 
 const frames = [
   { n: 1, t: 1.5, template: 'talk', imageUrl: 'http://x/files/j/review/01.jpg' },
@@ -53,15 +55,63 @@ describe('FramesReview', () => {
     expect(html).not.toContain('data-testid="chat-frames-making"')
   })
 
-  it('says the video is being made instead of a countdown while it renders early', () => {
-    const fr = toFramesReview({ ...open, rendering: true }, Date.now())
-    expect(fr?.rendering).toBe(true)
-    const msg = { ...newAssistant('a', 'j', 1), framesReview: fr } as ChatAssistantMessage
-    const html = renderToStaticMarkup(createElement(FramesReview, { msg }))
+  const NEW_HEADING = 'Your video is rendering'
+  const NEW_HINT = 'Want to change something? Type it below. We’ll update the video automatically.'
+  const show = (msg: ChatAssistantMessage) => renderToStaticMarkup(createElement(FramesReview, { msg }))
+  const expectRenderingUi = (html: string) => {
+    expect(html).toContain(NEW_HEADING)
+    expect(html).toContain(NEW_HINT)
     expect(html).not.toContain('data-testid="chat-frames-timer"')
-    expect(html).toContain('data-testid="chat-frames-making"')
-    expect(html).toContain('Your video is being made. Want to change something? Just type it.')
+    expect(html).not.toContain('data-testid="chat-frames-render"')
+    expect(html).not.toContain('check before I render')
+    expect(html).not.toContain('Updated frames: check again')
+    expect(html).not.toContain('If it is fine, render it')
+  }
+  const expectReviewUi = (html: string, heading = 'Final frames: check before I render') => {
+    expect(html).toContain(`>${heading}</p>`)
+    expect(html).toContain('If it is fine, render it')
+    expect(html).toContain('data-testid="chat-frames-timer"')
+    expect(html).toContain('Looks good, render')
+    expect(html).not.toContain(NEW_HEADING)
+    expect(html).not.toContain(NEW_HINT)
+  }
+  const receive = (msgs: ChatMessage[], framesReview: Parameters<typeof toFramesReview>[0]) =>
+    applySnapshot(msgs, toSnapshot({ id: 'j', state: 'planning', framesReview }))
+
+  it('while rendering: new heading and instructions, no render button, no countdown, frames still shown', () => {
+    const msg = { ...newAssistant('a', 'j', 1), framesReview: toFramesReview({ ...open, rendering: true }) } as ChatAssistantMessage
+    const html = show(msg)
+    expectRenderingUi(html)
     expect(html).toContain('data-testid="chat-frame-1"')
+  })
+
+  it.each([['false', false], ['missing', undefined]])('rendering %s: the review UI', (_name, rendering) => {
+    const framesReview = { ...toFramesReview(open)!, rendering }
+    expectReviewUi(show({ ...newAssistant('a', 'j', 1), framesReview } as ChatAssistantMessage))
+  })
+
+  it('updated frames follow the current rendering flag', () => {
+    let msgs = receive([newAssistant('a', 'j', 1)], { ...open, rendering: true })
+    const updated = { ...open, round: 2, frames: [{ n: 7, t: 3, template: 'talk', imageUrl: 'http://x/new.jpg' }] }
+    msgs = receive(msgs, { ...updated, rendering: true })
+    const html = show(msgs[0] as ChatAssistantMessage)
+    expect(html).toContain('data-testid="chat-frame-7"')
+    expectRenderingUi(html)
+    msgs = receive(msgs, updated)
+    expectReviewUi(show(msgs[0] as ChatAssistantMessage), 'Updated frames: check again')
+  })
+
+  it.each([[true, false], [false, true], [undefined, true]])('the chat button with rendering %s: "Waiting for you" shown = %s', (rendering, shown) => {
+    const msg = { ...newAssistant('a', 'j', 1), framesReview: { ...toFramesReview(open)!, rendering } } as ChatAssistantMessage
+    const html = renderToStaticMarkup(createElement(ArtifactChip, { artifact: listArtifacts([msg])[0]! }))
+    expect(html).toContain('Review the frames')
+    expect(html.includes('Waiting for you')).toBe(shown)
+  })
+
+  it('the look chooser still says "Waiting for you"', () => {
+    const lookChoice = { open: true, secondsLeft: 9, seconds: 9, receivedAt: 0, options: [] }
+    const msg = { ...newAssistant('a', 'j', 1), lookChoice } as ChatAssistantMessage
+    expect(renderToStaticMarkup(createElement(ArtifactChip, { artifact: listArtifacts([msg])[0]! }))).toContain('Waiting for you')
   })
 
   it('renders nothing without frames', () => {

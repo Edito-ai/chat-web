@@ -6,7 +6,7 @@ import { X } from 'lucide-react'
 import { useT, type MessageKey } from '@/i18n'
 import { IconButton } from '@/components/ui'
 import { useArtifactPanel } from './artifactStore'
-import { versionsOf, type Artifact, type ArtifactKind } from './artifacts'
+import { isRenderingFrames, versionsOf, type Artifact, type ArtifactKind } from './artifacts'
 import { ResultCard, SeenFrames } from './ResultCard'
 import { ClipsBoard } from './ClipsBoard'
 import { FramesReview } from './FramesReview'
@@ -146,7 +146,8 @@ export function ArtifactPanel({ artifacts }: { artifacts: readonly Artifact[] })
         )}
         <IconButton data-testid="chat-artifact-close" icon={X} aria-label={t('artifact.close')} onClick={close} />
       </header>
-      <div className="scroll-thin min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
+      {/* on a phone the message box lies over the end of this panel while the video renders (ChatScreen): room to scroll past it */}
+      <div className={clsx('scroll-thin min-h-0 flex-1 overflow-y-auto p-3 sm:p-4', isRenderingFrames(current) && 'max-md:pb-40')}>
         <Body key={current.id} artifact={current} />
       </div>
     </aside>

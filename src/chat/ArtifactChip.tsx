@@ -4,7 +4,7 @@ import clsx from 'clsx'
 import { Film, Grid2x2, Images, Layers, Palette, ChevronRight } from 'lucide-react'
 import { useT, type MessageKey } from '@/i18n'
 import { useArtifactPanel } from './artifactStore'
-import type { Artifact, ArtifactKind } from './artifacts'
+import { isRenderingFrames, type Artifact, type ArtifactKind } from './artifacts'
 
 const ICON = { video: Film, clips: Layers, look: Palette, frames: Images, seen: Grid2x2 } as const
 const LABEL: Record<ArtifactKind, MessageKey> = {
@@ -22,7 +22,7 @@ export function ArtifactChip({ artifact }: { artifact: Artifact }) {
   const { open, close } = useArtifactPanel.getState()
   const active = openId === artifact.id
   const Icon = ICON[artifact.kind]
-  const waiting = artifact.kind === 'look' || artifact.kind === 'frames'
+  const waiting = artifact.kind === 'look' || (artifact.kind === 'frames' && !isRenderingFrames(artifact))
   const versioned = artifact.kind === 'video' || artifact.kind === 'clips'
   return (
     <button
